@@ -83,6 +83,16 @@ int fileTerm(const char *str, int len, int idx)
 	// idx is not GIVE; strings zero terminated
 	if (strnlen(str,len) == len) return 0;
 	return strlen(str) + 1;}
+	if (exprsiz[number[idx]] >= 3) {
+	struct Express *exp = express[number[idx]]+2;
+	void *dat0 = 0; datxStr(&dat0,"_");
+	void *dat1 = 0; datxStr(&dat1,str);
+	datxInsert(dat0,dat1,TYPEStr);
+	free(dat0); free(dat1);
+	void *dat = 0; int typ = datxEval(&dat,exp,TYPEStr);
+	if (typ != TYPEInt) ERROR();
+	int ret = *datxIntz(0,dat); free(dat);
+	return ret;}
 	// idx is GIVE; return after nesting
 	for (int i = 0; i < len; i++) {
 		if (str[i] == '(') num++;
