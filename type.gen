@@ -3,7 +3,7 @@ dofile("show.lua")
 --HERE Enums
 Goal = { -- file process
 	-- following handled by main thread
-	"NewHub", -- idx str siz exp -- open file
+	"NewHub", -- idx pid slf str siz exp -- open file
 	"ThdHub", -- idx loc pid slf str -- forward out
 	"CfgHub", -- idx loc slf str -- forward field in
 	"AppHub", -- idx loc slf str -- forward append in
@@ -1946,13 +1946,13 @@ Bootstrap = {
 	{"Int","%(return idx())","Str","!(reboot = #%(return count))Rebootz(siz:0idx:0slf:0)"},
 	{"Int","%(return idx())","Str","!(transfer = #%(return count))Transferz(siz:0idx:0slf:0)"},
 	{"Int","%(return idx())","Str","!(kernel = #%(return count))Kernelz(siz:0idx:0slf:0)"},
-	{"Int","%(return idx())","Str","!(main = #%(return count) memorys = @main pass = #0 fail = #0 bootstr = #0)Machinez(siz:^(return dount+1)idx:0slf:0"..
+	{"Int","%(return idx())","Str","!(main = #%(return count))Machinez(siz:^(return dount+1)idx:0slf:0"..
 		-- absense of LoopPro and presence of PrnwPro implies the following:
 		-- block on Move/Copy from arrays to wait for resources in use by previous actions;
 		-- get mask of events for this thread with Able, to mask off ignored events from RegisterMask;
 		-- handle one event per wake; wakes once per event; RegisterWake is zero iff doesn't wake;
 		-- reduce level Wake is sensitive to, with Wane, as opposed to clearing edge in Wake, with itself;
-		"mch[%(dount = 0 return dount)]:Void(fpo[0]:Evalexp(fnc[0]:$(Non pass = #0 ; fail = #0 ; done = #0 Op)))"..
+		"mch[%(dount = 0 return dount)]:Void(fpo[0]:Evalexp(fnc[0]:$(Non pass = #0 fail = #0 done = #0 bootstr = #0 Op)))"..
 		"mch[%(return jdx())]:Nest(nia:%(return castMask(\"Masks\") + 6))"..
 		-- "mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(Put StrGoodby Op , Imm TimOp Op , EndOp Op)))"..
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#0)))"..
@@ -1962,7 +1962,7 @@ Bootstrap = {
 		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(RegisterWane := @mask)))"..
 		-- jump plus 6 if @mask > SlctMsk
 		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(jump = Fns @mask #0 Bit)))"..
-		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(jump = Cnd #0 == MO @jump #%(return castMask(\"SlctMsk\")+1) Cmp , Add @jump #6 Op ; #0 == #1 , @jump Op)))"..
+		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(jump = Cnd #0 == MO @jump #%(return castMask(\"SlctMsk\")+1) Cmp , Add @jump #7 Op ; #0 == #1 , @jump Op)))"..
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(@jump)))"..
 
 		"mch[%(return jdx())]:Nest(nia:-1)".. -- 1 FnceMsk
@@ -1975,10 +1975,11 @@ Bootstrap = {
 		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(Non sub = Cst @mem Typ#0Op Op ; asr = ImmStrPlaceAsrOpOp Op)))"..
 		"mch[%(return jdx())]:Sage(gsz:2gop[0]:Supexpr(sup[0]:$(#-1))gsa[0]:Str(sub)gsa[1]:Str(asr))"..
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(Cnd"..
-		 "#0 == Or EC Cst @mem Typ#0Op Op #%(return castMemory(\"Transferz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Rebootz\")) Cmp Bit , #6"..
-		 "#0 == Or EC Cst @mem Typ#0Op Op #%(return castMemory(\"Kernelz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Expressz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Machinez\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Metricz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Menuz\")) Cmp Bit , #5"..
-		 "#0 == And EC Cst @mem Typ#0Op Op #%(return castMemory(\"Indexz\")) Cmp EC ?RegisterPlan #%(return castPlan(\"Release\")) Cmp Bit , #4"..
-		 "#0 == And EC Cst @mem Typ#0Op Op #%(return castMemory(\"Trianglez\")) Cmp EC ?RegisterPlan #%(return castPlan(\"Regress\")) Cmp Bit , #3"..
+		 "#0 == Or EC Cst @mem Typ#0Op Op #%(return castMemory(\"Machinez\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Expressz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Rebootz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Transferz\")) Cmp Bit , #7"..
+		 "#0 == Or EC Cst @mem Typ#0Op Op #%(return castMemory(\"Menuz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Matrixz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Kernelz\")) Cmp Bit , #6"..
+		 "#0 == Or EC Cst @mem Typ#0Op Op #%(return castMemory(\"Drawz\")) Cmp EC Cst @mem Typ#0Op Op #%(return castMemory(\"Instrz\")) Cmp Bit , #5"..
+		 "#0 == EC Cst @mem Typ#0Op Op #%(return castMemory(\"Indexz\")) Cmp , #4"..
+		 "#0 == EC Cst @mem Typ#0Op Op #%(return castMemory(\"Trianglez\")) Cmp , #3"..
 		 "#0 == EC Cst @mem Typ#0Op Op #%(return castMemory(\"Matrixz\")) Cmp , #2"..
 		 "#0 == #1 , #1 Op)))"..
 
@@ -1994,22 +1995,28 @@ Bootstrap = {
 		"mch[%(return jdx())]:Move(pop[0]:Extexpr(sup[0]:$(#0)asr:Assert(LocalAsr))pop[1]:Extexpr(sup[0]:$(Cst @mem Typ#0Op Op)asr:Assert(PlaceAsr)))".. -- Local to Place
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
 
-		"mch[%(return kdx(\"draw\"))]:Nest(nia:-1)".. -- 3 Trianglez/Regress
-		-- copy update replace Drawz according to Trianglez @siz*#3l
-		-- TODO Move Local to Place
+		"mch[%(return kdx(\"draw\"))]:Nest(nia:-1)".. -- 3 Trianglez
+		-- TODO update Drawz according to Trianglez @siz*#3l
+		"mch[%(return jdx())]:Move(pop[0]:Extexpr(sup[0]:$(#0)asr:Assert(LocalAsr))pop[1]:Extexpr(sup[0]:$(#0)asr:Assert(CallAsr)))".. -- Local to Call
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
 
-		"mch[%(return kdx(\"index\"))]:Nest(nia:-1)".. -- 4 Indexz/Release
-		-- update Drawz according to Indexz @siz
-		-- TODO Move to Place
+		"mch[%(return kdx(\"index\"))]:Nest(nia:-1)".. -- 4 Indexz
+		-- TODO update Drawz according to Indexz @siz
+		"mch[%(return jdx())]:Move(pop[0]:Extexpr(sup[0]:$(#0)asr:Assert(LocalAsr))pop[1]:Extexpr(sup[0]:$(#0)asr:Assert(CallAsr)))".. -- Local to Call
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
 
-		"mch[%(return kdx(\"non-gpu\"))]:Nest(nia:-1)".. -- 5 Kernelz Expressz Machinez Metrixz Menuz
+		"mch[%(return kdx(\"matrix\"))]:Nest(nia:-1)".. -- 5 Drawz Instrz
+		"mch[%(return jdx())]:Void(fpo[0]:Evalexp(fnc[0]:$(Non sub = #1 ; asr = ImmStrLocalAsrOpOp Op)))".. -- Local 1 is garbage in done thread
+		"mch[%(return jdx())]:Sage(gsz:2gop[0]:Supexpr(sup[0]:$(#-1))gsa[0]:Str(sub)gsa[1]:Str(asr))"..
+		"mch[%(return jdx())]:Move(pop[0]:Extexpr(sup[0]:$(#0)asr:Assert(LocalAsr))pop[1]:Extexpr(sup[0]:$(#0)asr:Assert(CallAsr)))".. -- Local to Call
+		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
+
+		"mch[%(return kdx(\"non-gpu\"))]:Nest(nia:-1)".. -- 6 Menuz Metricz Kernelz
 		-- nothing for non-gpu memory
-		-- TODO Move to Place
+		"mch[%(return jdx())]:Move(pop[0]:Extexpr(sup[0]:$(#0)asr:Assert(LocalAsr))pop[1]:Extexpr(sup[0]:$(Cst @mem Typ#0Op Op)asr:Assert(PlaceAsr)))".. -- Local to Place
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
 
-		"mch[%(return kdx(\"atomic\"))]:Nest(nia:-1)".. -- 6 Transferz Rebootz
+		"mch[%(return kdx(\"atomic\"))]:Nest(nia:-1)".. -- 7 Machinez Expressz Rebootz Transferz
 		-- Exec immediate and atomic memory
 		"mch[%(return jdx())]:Exec(top[0]:Supexpr(sup[0]:$(#-1))tie[0]:Intexpr(val[0]:$(#2)))"..
 		"mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(#-1)))"..
@@ -2077,7 +2084,6 @@ Bootstrap = {
 		"mch[%(return jdx())]:Nest(nia:2)"..
 		  "mch[%(return jdx())]:Jump(jie[0]:Intexpr(val[0]:$(Cnd #0 == Or EC ?RegisterPlan #%(return castPlan(\"Regress\")) Cmp EC ?RegisterPlan #%(return castPlan(\"Release\")) Cmp Bit , #1 ; #0 == #1 , #2 Op)))"..
 		  "mch[%(return jdx())]:Nest(nia:-1)"..
-		 -- TODO centerPull from @draw deadlocks if the Drawz is in the replace queue
 		 -- "mch[%(return jdx())]:Eval(eop[0]:Supexpr(sup[0]:$(@draw))epo[0]:Evalexp(fnc[0]:$(@_ .= drw#0Non@_.drw#0Op .= arg#0 ?UniformWid)))"..
 		 -- "mch[%(return jdx())]:Eval(eop[0]:Supexpr(sup[0]:$(@draw))epo[0]:Evalexp(fnc[0]:$(@_ .= drw#0Non@_.drw#0Op .= arg#1 ?UniformHei)))"..
 		 "mch[%(return jdx())]:Nest(nia:-1)"..
@@ -2201,11 +2207,11 @@ Persist = { -- for file hole side
 		["HubCfg"]=true
 	}},{}}, -- location in file
 	{"pid","New",{["act"]={
-		["ThdHub"]=true,
+		["NewHub"]=true,["ThdHub"]=true,
 		["HubThd"]=true,["AppThd"]=true,["ThdThd"]=true
 	}},{}}, -- process id for fifo
 	{"slf","Int",{["act"]={
-		["ThdHub"]=true,["CfgHub"]=true,["AppHub"]=true,
+		["NewHub"]=true,["ThdHub"]=true,["CfgHub"]=true,["AppHub"]=true,
 		["HubThd"]=true,["AppThd"]=true,["ThdThd"]=true,
 		["HubCfg"]=true
 	}},{}}, -- whether process id is self

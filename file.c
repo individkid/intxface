@@ -137,7 +137,7 @@ int preadGive(char **ptr, long long loc, int idx)
 	free(str);
 	return val;
 }
-int readGive(long long loc, long long pid, int idx)
+int readGive(long long loc, long long pid, int slf, int idx)
 {
 	struct Persist command = {0};
 	int val = 0;
@@ -145,6 +145,7 @@ int readGive(long long loc, long long pid, int idx)
 	command.idx = idx;
 	command.loc = loc;
 	command.pid = pid;
+	command.slf = slf;
 	val = preadGive(&command.str,loc,idx);
 	if (val < 0) {freePersist(&command); return val;}
 	writePersist(&command,anon[idx]);
@@ -152,7 +153,7 @@ int readGive(long long loc, long long pid, int idx)
 	return val;
 }
 
-void writeGive(long long loc, long long pid, const char *str, int idx)
+void writeGive(long long loc, long long pid, int slf, const char *str, int idx)
 {
 	struct Persist command = {0};
 	int siz = strlen(str);
@@ -163,12 +164,13 @@ void writeGive(long long loc, long long pid, const char *str, int idx)
 	command.idx = idx;
 	command.loc = loc;
 	command.pid = pid;
+	command.slf = slf;
 	assignStr(&command.str,str);
 	writePersist(&command,anon[idx]);
 	freePersist(&command);
 }
 
-void appendGive(long long pid, const char *str, int idx)
+void appendGive(long long pid, int slf, const char *str, int idx)
 {
 	struct Persist command = {0};
 	int siz = strlen(str);
@@ -185,6 +187,7 @@ void appendGive(long long pid, const char *str, int idx)
 	command.idx = idx;
 	command.loc = loc;
 	command.pid = pid;
+	command.slf = slf;
 	assignStr(&command.str,str);
 	writePersist(&command,anon[idx]);
 	freePersist(&command);
@@ -207,7 +210,7 @@ void filePutstr(const char *str)
 	pwriteStr(str,exprloc,give[expridx]);
 	unlkFile(exprloc,siz+1,give[expridx]);
 }
-void exprGive(long long loc, long long pid, const char *str, struct Express *exp, int idx)
+void exprGive(long long loc, long long pid, int slf, const char *str, struct Express *exp, int idx)
 {
 	struct Persist command = {0};
 	waitSafe(semaphore);
@@ -224,17 +227,19 @@ void exprGive(long long loc, long long pid, const char *str, struct Express *exp
 	command.idx = idx;
 	command.loc = loc;
 	command.pid = pid;
+	command.slf = slf;
 	assignStr(&command.str,datxChrz(0,dat)); free(dat);
 	writePersist(&command,anon[idx]);
 	freePersist(&command);
 }
 
-void writeHelp(long long loc, long long pid, int tail, int idx)
+void writeHelp(long long loc, long long pid, int slf, int tail, int idx)
 {
 	struct Persist command = {0};
 	command.act = ThdThd;
 	command.loc = loc;
 	command.pid = pid;
+	command.slf = slf;
 	seekFile(tail,help[idx]);
 	writePersist(&command,help[idx]);
 }
@@ -301,7 +306,7 @@ void *func(void *arg)
 			else if (TAIL != filesiz) break;}}
 	// previous is read locked
 	for (int siz = 0, loc = 0;
-		(siz = readGive(loc,0,IDX)) != -1;
+		(siz = readGive(loc,PID,SLF,IDX)) != -1;
 		loc += siz);
 	backoff = 0.0;
 	goto goRead;
@@ -320,7 +325,7 @@ void *func(void *arg)
 	sleepSec(backoff += amount); goto toRead;}
 	else backoff = 0.0;
 	readHelp(&temp,NEXT,IDX);
-	readGive(temp.loc,temp.pid,IDX);
+	readGive(temp.loc,temp.pid,temp.slf,IDX);
 	unlkFile(TAIL,fieldsiz,HELP);
 	// next is read locked
 	TAIL = NEXT;
@@ -342,11 +347,11 @@ void *func(void *arg)
 	// previous and next are write locked
 	clearHelp(NEXT,IDX);
 	readPersist(&temp,FIFO);
-	if (temp.act == HubThd && SIZE > 0) exprGive(temp.loc,temp.pid,temp.str,EXPR,IDX);
-	else if (SIZE > 1) exprGive(temp.loc,temp.pid,temp.str,EXPR+1,IDX);
-	else if (temp.act == HubThd) writeGive(temp.loc,temp.pid,temp.str,IDX);
-	else appendGive(temp.pid,temp.str,IDX);
-	writeHelp(temp.loc,temp.pid,TAIL,IDX);
+	if (temp.act == HubThd && SIZE > 0) exprGive(temp.loc,temp.pid,temp.slf,temp.str,EXPR,IDX);
+	else if (SIZE > 1) exprGive(temp.loc,temp.pid,temp.slf,temp.str,EXPR+1,IDX);
+	else if (temp.act == HubThd) writeGive(temp.loc,temp.pid,temp.slf,temp.str,IDX);
+	else appendGive(temp.pid,temp.slf,temp.str,IDX);
+	writeHelp(temp.loc,temp.pid,temp.slf,TAIL,IDX);
 	unlkFile(TAIL,fieldsiz,HELP);
 	// next is write locked
 	TAIL = NEXT;
@@ -410,19 +415,20 @@ int main(int argc, char **argv)
 		else number[ANON] = IDX;
 		EXPR = (SIZ ? EXP : 0);
 		SIZE = SIZ;
+		PID = identifier;
 		if (pthread_create(&THRD,0,func,ptr) != 0) hubErr(__FILE__,__LINE__);
 		allocPersist(&ptr,1);
 		break;}
 		case (CfgHub): case (AppHub): {
 		if (sub != face) hubErr(__FILE__,__LINE__);
-		ACT = (ACT == CfgHub ? HubThd : AppThd);
+		ACT = (ACT == CfgHub ? HubThd : AppThd); // TODO use mergePersist
 		PID = identifier;
 		writePersist(ptr,FIFO);
 		flushBuf(FIFO);
 		break;}
 		case (ThdHub): {
 		if (sub != ANON) hubErr(__FILE__,__LINE__);
-		ACT = HubCfg;
+		ACT = HubCfg; // TODO use mergePersist
 		if (PID != identifier) SLF = -1;
 		writePersist(ptr,face);
 		break;}
