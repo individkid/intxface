@@ -291,7 +291,8 @@ function trymatch(values,target)
 		dbgline[dbgent] = "14b"; if callmatch(values,line,"^.*./([%w.]*): undefined symbol: (%w*)$") and findsource(values,"^[^[:space:]][^[:space:]]* *\\*?","\\(.*\\)$",".c") and remakecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
 		dbgline[dbgent] = "14c"; if callmatch(values,line,"^.*./([%w.]*): undefined symbol: [a-z]*([A-Z]%w*)$") and findsource(values,"^"," = {",".gen") and remakecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
 		dbgline[dbgent] = "15a"; if callmatch(values,line,"^failed to open shader: (%w*)G$") and makecopy(values,target,"G") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "16b"; if callmatch(values,line,"^failed to load texture image (%w*).jpg$") and copysource(values,target,".jpg") then dbgent = dbgent - 1; return true end
+		dbgline[dbgent] = "15b"; if callmatch(values,line,"^AddressSanitizer: failed to read suppressions file '.*/(%w*).asan'$") and copysource(values,target,".asan") then dbgent = dbgent - 1; return true end
+		dbgline[dbgent] = "15c"; if callmatch(values,line,"^failed to load texture image (%w*).jpg$") and copysource(values,target,".jpg") then dbgent = dbgent - 1; return true end
 		dbgline[dbgent] = "16a"; if callmatch(values,line,"^make: *** [Makefile:[0-9]*: (%w*)G] Error 1$") and findsource(values,"void *","()",".g") and copysource(values,target,".g") then dbgent = dbgent - 1; return true end
 	elseif uname == "" then
 		dbgline[dbgent] = "1a"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)'.  Stop.$") and checksource(values,".c") and makecopy(values,target,"C") then dbgent = dbgent - 1; return true end

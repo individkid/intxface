@@ -931,5 +931,6 @@ void sugarFilt(char **ptr, char chr)
 	strcpy(&(*ptr)[tot],keep[i]); tot += strlen(keep[i]);
 	free(keep[i]); keep[i] = 0;}
 	strcpy(&(*ptr)[tot],keep[dim]); tot += strlen(keep[dim]);
+	free(keep[dim]); keep[dim] = 0;
 	free(expr); free(keep);
 }

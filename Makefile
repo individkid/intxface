@@ -3,7 +3,7 @@
 .DELETE_ON_ERROR:
 
 UNAME = $(shell uname)
-all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsanCpp planra.log planer.log spacra.log spacer.log hole line space share
+all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsan.log planra.log planer.log spacra.log spacer.log hole line space share
 
 ifeq ($(UNAME),Linux)
 LIBRARIES = -llua -lportaudio -lglfw -lvulkan
@@ -46,7 +46,7 @@ planra.log:
 vulkan.log:
 	./vulkanCpp > vulkan.log
 vulkanAsan.log:
-	LSAN_OPTIONS=suppressions=vulkan.asan ./vulkanAsanCpp > vulkanAsan.log
+	LSAN_OPTIONS=suppressions=vulkan.asan:print_suppressions=0 ./vulkanAsanCpp > vulkanAsan.log
 planer.log:
 	/bin/sh -e ./planer.sh > planer.log
 spacra.log:

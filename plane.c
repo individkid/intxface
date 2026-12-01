@@ -521,6 +521,7 @@ void centerSmart(struct Extend *ext, const char *log)
     showConst(&ext->ptr->drw->con,&st1);
     printfSmart(ext->log,"%s %s %s %d/%d",log,st0,st1,ext->ptr->idx,ext->ptr->siz);} else {
     printfSmart(ext->log,"%s %s %d %d/%d",log,st0,ext->loc.sub,ext->ptr->idx,ext->ptr->siz);}
+    free(st0);
 }
 void planeProt(enum Thread tag, int idx);
 int centerProt(struct Given mod, enum Protocol pro)
@@ -1641,6 +1642,7 @@ void planeMain(enum Configure cfg, int idx)
     ext->ptr->loc[0].sub = planeGnfo(cfg,0,planeRcfg);
     ext->ptr->loc[0].asr = BootAsr;
     if (machineExec(mod,idx,ext) < 0) ERROR();
+    freeExtend(ext); allocExtend(&ext,0);
 }
 void planeClose(enum Thread tag, int idx)
 {

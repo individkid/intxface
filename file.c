@@ -421,14 +421,17 @@ int main(int argc, char **argv)
 		break;}
 		case (CfgHub): case (AppHub): {
 		if (sub != face) hubErr(__FILE__,__LINE__);
-		ACT = (ACT == CfgHub ? HubThd : AppThd); // TODO use mergePersist
+		ACT = (ACT == CfgHub ? HubThd : AppThd);
 		PID = identifier;
 		writePersist(ptr,FIFO);
 		flushBuf(FIFO);
 		break;}
 		case (ThdHub): {
 		if (sub != ANON) hubErr(__FILE__,__LINE__);
-		ACT = HubCfg; // TODO use mergePersist
+		// changing the tag ok because no fields get moved
+		// some field might become invalid but there is room for all valid ones
+		// and any shared fields do not move
+		ACT = HubCfg;
 		if (PID != identifier) SLF = -1;
 		writePersist(ptr,face);
 		break;}

@@ -1129,7 +1129,7 @@ function showInit(list)
 	result = result.."RgtMrg,\n"
 	result = result.."IdxMrg,\n"
 	result = result.."ZerMrg,\n"
-	result = result.."NonMrg,\n"
+	result = result.."NonMrg,\n" -- TODO ZerMrg NonMrg don't make sense, but seem to be needed in plane.c
 	result = result.."} use; // use lft rgt idx zero none\n"
 	result = result.."int msk; // which read from\n"
 	result = result.."};\n"

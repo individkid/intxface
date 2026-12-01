@@ -846,7 +846,7 @@ int datxEval(void **dat, struct Express *exp, int typ)
 		if (typ == -1) typ = typ0; if (typ != typ0) ERROR();
 		if (typ2 != TYPEInt) ERROR();
 		fldptr(dat,dat0,dat1,num,*datxIntz(0,dat2),typ0,typ1);
-		free(dat0); free(dat1);} break;
+		free(dat0); free(dat1); free(dat2);} break;
 	case (ExtOp): {
 		void *dat0 = 0; int typ0 = datxEval(&dat0,&exp->ext[0],-1);
 		void *dat2 = 0; int typ2 = datxEval(&dat2,&exp->ext[1],-1);

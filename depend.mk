@@ -1,5 +1,5 @@
-datxAsanC.o: datx.c datx.h face.h metx.h proto.h type.h
-datxC.o: datx.c datx.h face.h metx.h proto.h type.h
+datxAsanC.o: datx.c datx.h metx.h proto.h type.h
+datxC.o: datx.c datx.h metx.h proto.h type.h
 faceAsanC.o: face.c face.h proto.h
 faceC.o: face.c face.h proto.h
 faceCpp.o: face.cpp face.h proto.h wrap.h
@@ -35,7 +35,7 @@ planeAsanC.o: datx.h face.h fmtx.h metx.h plane.c plane.h proto.h stlx.h sugx.h 
 planeC.o: datx.h face.h fmtx.h metx.h plane.c plane.h proto.h stlx.h sugx.h type.h
 planer.log: fmty.so fragmentColorG fragmentPierceG fragmentRelateG luax.so planer.lua planer.sh planerC planerLua sugy.so texture.jpg type.lua vertexConstG vertexCoplaneG vertexFetchG vertexFillG vertexVertexG vulkanCpp
 planerC: faceC.o planerC.o protoC.o typeC.o
-planerC.o: face.h planer.c proto.h type.h
+planerC.o: planer.c proto.h type.h
 planerLua: planer.lua
 planra.log: fragmentColorG fragmentPierceG fragmentRelateG planra.sh planraC texture.jpg vertexConstG vertexCoplaneG vertexFetchG vertexFillG vertexVertexG vulkanCpp
 planraC: datxC.o faceC.o fmtxC.o metxC.o planeC.o planraC.o protoC.o stlxCpp.o sugxC.o typeC.o
@@ -58,16 +58,21 @@ sugxC.o: proto.h stlx.h sugx.c sugx.h type.h
 sugy.so: faceC.o protoC.o stlxCpp.o sugxC.o sugyC.o sugyCpp.o typeC.o wrapC.o wrapCpp.o
 sugyC.o: sugy.c
 sugyCpp.o: proto.h sugy.cpp wrap.h
-type.h: show.lua
+type.c: luax.so show.lua type.gen
+type.h: luax.so show.lua type.gen
 type.hs: luax.so show.lua type.gen
 type.lua: luax.so show.lua type.gen
-typeAsanC.o: face.h proto.h type.c type.h
-typeC.o: face.h proto.h type.c type.h
-typer.log: luax.so typer.lua typerC typerHs typerLua
+typeAsanC.o: face.h type.c type.h
+typeC.o: face.h type.c type.h
+typer.c: luax.so show.lua test.lua typer.gen
+typer.h: luax.so show.lua test.lua typer.gen
+typer.hs: luax.so show.lua test.lua
+typer.log: typer.lua typerC typerHs typerLua
+typer.lua: luax.so show.lua test.lua typer.gen
 typerC: faceC.o protoC.o typerC.o
-typerC.o: face.h proto.h typer.c typer.h
-typerHs: face.hs faceC.o protoC.o typer.hs
-typerLua: typer.lua
+typerC.o: face.h typer.c typer.h
+typerHs: face.hs faceC.o protoC.o typer.gen
+typerLua: typer.gen
 typra.log: luax.so show.lua test.lua typra.lua typraLua
 typraLua: typra.lua
 vertexConstG: vulkan.g
@@ -76,6 +81,7 @@ vertexFetchG: vulkan.g
 vertexFillG: vulkan.g
 vertexVertexG: vulkan.g
 vulkan.log: fragmentColorG fragmentPierceG fragmentRelateG texture.jpg vertexConstG vertexCoplaneG vertexFetchG vertexFillG vertexVertexG vulkanCpp
+vulkanAsan.log: fragmentColorG fragmentPierceG fragmentRelateG texture.jpg vertexConstG vertexCoplaneG vertexFetchG vertexFillG vertexVertexG vulkan.asan vulkanAsanCpp
 vulkanAsanCpp: datxAsanC.o faceAsanC.o fmtxAsanC.o metxAsanC.o planeAsanC.o protoAsanC.o stlxAsanCpp.o sugxAsanC.o typeAsanC.o vulkanAsanCpp.o
 vulkanAsanCpp.o: face.h plane.h proto.h stlx.h type.h vulkan.cpp
 vulkanCpp: datxC.o faceC.o fmtxC.o metxC.o planeC.o protoC.o stlxCpp.o sugxC.o typeC.o vulkanCpp.o
