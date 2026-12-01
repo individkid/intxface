@@ -217,6 +217,15 @@ cmpstr_hide = let
  assert (val == "Emerg(Planes)") (return ())
  assert (str == "123") (return ())
 
+prop_intersect :: Property
+prop_intersect =
+ forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
+ g = mkStdGen a
+ (random,_) = randomPlanes g 3 3
+ point = fromJust (intersectPlanes 3 random)
+ check = map (\x -> howAbovePlane point x) random
+ in and (map (\x -> (abs x) < 0.00000001) check)
+
 mainF :: Result -> IO ()
 mainF a
  | isSuccess a = return ()
@@ -235,3 +244,4 @@ main = do
  quickCheckResult prop_sectionspace >>= mainF
  -- quickCheckResult prop_space >>= mainF
  -- putstr_space
+ quickCheckResult prop_intersect >>= mainF

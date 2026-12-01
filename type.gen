@@ -2559,12 +2559,12 @@ Change = { -- topology changes
 	{"vld","Valid",{},{}},
 	{"idx","Int",{},{}},
 	{"siz","Int",{},{}},
-	{"vec","Number",{["vld"]={["Toread"]=true,["Towrite"]=true},["cfg"]={["Planes"]=true}},"siz"},
-	{"nst","Nested",{["vld"]={["Toread"]=true,["Towrite"]=true},["cfg"]={["Halfs"]=true,}},"siz"},
-	{"lst","Listed",{["vld"]={["Toread"]=true,["Towrite"]=true},["cfg"]={["Coins"]=true}},"siz"},
-	{"num","Int",{["vld"]={["Toread"]=true,["Towrite"]=true},["cfg"]={["Subsets"]=true}},"siz"},
-	{"pnt","Number",{["vld"]={["Toread"]=true},["cfg"]={["Points"]=true}},"siz"},
-	{"fct","Listed",{["vld"]={["Toread"]=true},["cfg"]={["Facets"]=true}},"siz"},
+	{"vec","Number",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Planes"]=true}},"siz"},
+	{"nst","Nested",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Halfs"]=true,}},"siz"},
+	{"lst","Listed",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Coins"]=true}},"siz"},
+	{"num","Int",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Subsets"]=true}},"siz"},
+	{"pnt","Number",{["vld"]={["Toread"]=true,["Toresp"]=true},["cfg"]={["Points"]=true}},"siz"},
+	{"fct","Listed",{["vld"]={["Toread"]=true,["Toresp"]=true},["cfg"]={["Facets"]=true}},"siz"},
 }
 Argument = { -- commandline argument
 	{"typ","Program",{},""}, -- tag

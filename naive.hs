@@ -1108,7 +1108,10 @@ constructPlaneG :: Int -> [Vector] -> Int -> Double
 constructPlaneG n v a = (Matrix.toList (v !! a)) !! (pred n)
 
 isAbovePlane :: Point -> Plane -> Bool
-isAbovePlane v w = let
+isAbovePlane v w = (howAbovePlane v w) > 0.0
+
+howAbovePlane :: Point -> Plane -> Double
+howAbovePlane v w = let
  pointL = Matrix.toList v
  planeL = Matrix.toList w
  pointS = last pointL
@@ -1117,7 +1120,7 @@ isAbovePlane v w = let
  planeT = take (pred (length planeL)) planeL
  pointV = Matrix.fromList pointT
  planeV = Matrix.fromList (map (\x -> x - planeS) planeT)
- in pointS > ((Matrix.dot planeV pointV) + planeS)
+ in pointS - ((Matrix.dot planeV pointV) + planeS)
 
 -- return space with sidednesses determined by given planes
 spaceFromPlanes :: Int -> [Plane] -> Space
