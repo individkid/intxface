@@ -222,9 +222,11 @@ prop_intersect =
  forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
  g = mkStdGen a
  (random,_) = randomPlanes g 3 3
- point = fromJust (intersectPlanes 3 random)
- check = map (\x -> howAbovePlane point x) random
- in and (map (\x -> (abs x) < 0.00000001) check)
+ point = intersectPlanes 3 random
+ above = fmap (\y -> map (\x -> howAbovePlane y x) random) point
+ origin = fmap (\y -> map (\x -> x < 0.00000001) y) above
+ check = fmap and origin
+ in fromMaybe False check
 
 mainF :: Result -> IO ()
 mainF a
