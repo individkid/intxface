@@ -221,9 +221,9 @@ prop_intersect :: Property
 prop_intersect =
  forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
  g = mkStdGen a
- (random,_) = randomTables g 3 3
- point = intersectTables 3 random
- above = fmap (\y -> map (\x -> howAboveTable y x) random) point
+ (random,_) = randomPlanes g 3 3
+ point = intersectPlanes 3 random
+ above = fmap (\y -> map (\x -> howAbovePlane y x) random) point
  origin = fmap (\y -> map (\x -> x < 0.00000001) y) above
  check = fmap and origin
  in fromMaybe True check

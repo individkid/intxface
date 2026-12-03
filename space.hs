@@ -81,7 +81,7 @@ mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Coins Type.Toread idx s
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Points Type.Toresp idx siz) (ChangeA5B9 val)) fdx
  mainG fdx state where
- val = mainM idx siz a d
+ val = mainM idx siz (map (\x -> (Dimension 2, x)) a) d
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Facets Type.Toread 0 0) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Facets Type.Toresp 0 0) (ChangeA5B10 val)) fdx
  mainG fdx state where
@@ -141,7 +141,7 @@ mainLG space boundary region regions = ((oppositeOfRegion [boundary] region spac
 mainLH :: Region -> [Region] -> [Region]
 mainLH region regions = filter (\x -> x /= region) regions
 
-mainM :: Int -> Int -> [Plane] -> [[Boundary]] -> [Number]
+mainM :: Int -> Int -> [Table] -> [[Boundary]] -> [Number]
 mainM idx siz planes coins = let
  nopoint = vectorToPoint (Matrix.vector [0.0,0.0,0.0])
  subcoins = take siz (drop idx coins)
