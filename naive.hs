@@ -9,6 +9,7 @@ import Data.Bits (xor, shift, testBit)
 import qualified Numeric.LinearAlgebra as Matrix
 import qualified System.Random as Random
 
+newtype Dimension = Dimension Int deriving (Eq, Ord, Show) -- vector subscript
 newtype Boundary = Boundary Int deriving (Eq, Ord, Show) -- index into Space
 newtype Region = Region Int deriving (Eq, Ord, Show) -- arbitrary identifier
 newtype Side = Side Int deriving (Eq, Ord, Show) -- index into pair of halfspaces
@@ -41,6 +42,7 @@ instance Perm Toper where
  refinePerm = refineTope
  comparePerm (Toper {sortOfToper = s}) (Toper {sortOfToper = t}) = compare s t
 type Plane = Matrix.Vector Double -- distances above base
+type Table = (Dimension,Plane) -- TODO remove Plane functions after writing Table functions
 type Point = Matrix.Vector Double -- coordinates
 type Vector = Matrix.Vector Double
 
@@ -606,6 +608,12 @@ planeToVector w = w
 vectorToPlane :: Vector -> Plane
 vectorToPlane w = w
 
+tableToVector :: Table -> (Dimension,Vector)
+tableToVector w = w
+
+vectorToTable :: (Dimension,Vector) -> Table
+vectorToTable w = w
+
 boundaryHoles :: Int -> [Boundary] -> [Boundary]
 boundaryHoles m b = map Boundary (holes m (map (\(Boundary x) -> x) b))
 
@@ -1058,6 +1066,75 @@ randomPlanesJ2 a = a /= Nothing
 randomPlanesK2 :: Int -> Int
 randomPlanesK2 n = succ n
 
+-- TODO remove randomPlane and rename randomTable to randomPlane
+randomTables :: Random.RandomGen g => g -> Int -> Int -> ([Table], g)
+randomTables g n m = let
+ (a,h) = catalyze (\i -> Random.randomR (-100.0,100.0) i) g (n * m)
+ b :: [Plane] = Matrix.toColumns (Matrix.matrix m a)
+ c :: [Table] = map (\x -> (Dimension (pred n), x)) b
+ tweak = repeat [randomTablesH0 n m, randomTablesH1 n m, randomTablesH2 n m]
+ func x y = findMaybe (\z -> z y) x
+ in foldMaybe func tweak (c,h)
+
+-- tweak some plane from tuple found by testing intersection of planes in tuple
+randomTablesF :: Random.RandomGen g => ((Table, g) -> (Table, g)) -> (Maybe Point -> Bool) -> (Int -> Int) ->
+ Int -> Int -> ([Table], g) -> Maybe ([Table], g)
+randomTablesF i j k n m (a,g) = let
+ b = find (\x -> j (intersectTables n (subset x a))) (subsets (k n) (indices m))
+ in fmap (randomTablesG i (a,g)) b
+
+-- use function to replace choice from given tuple
+randomTablesG :: Random.RandomGen g => ((Table, g) -> (Table, g)) -> ([Table], g) -> [Int] -> ([Table], g)
+randomTablesG f (a,g) b = let
+ (c,h) = Random.randomR (0, pred (length b)) g
+ d = b !! c
+ (e,i) = f (a !! d, h)
+ in (replace d e a, i)
+
+-- shift by half to origin some plane from some n tuple that intersects outside -1.0 to 1.0 hypercube
+randomTablesH0 :: Random.RandomGen g => Int -> Int -> ([Table], g) -> Maybe ([Table], g)
+randomTablesH0 n m = randomTablesF randomTablesI0 randomTablesJ0 randomTablesK0 n m
+
+randomTablesI0 :: Random.RandomGen g => (Table, g) -> (Table, g)
+randomTablesI0 ((Dimension d, a),g) = let
+ b = Matrix.toList a
+ c = (b !! (pred (length b))) / 2.0
+ in ((Dimension d, Matrix.fromList (map (\x -> x - c) b)), g)
+
+randomTablesJ0 :: Maybe Point -> Bool
+randomTablesJ0 a = maybe False (\b -> any (\c -> c < (-1.0) || c > 1.0) (Matrix.toList b)) a
+
+randomTablesK0 :: Int -> Int
+randomTablesK0 n = n
+
+-- rerandomize some plane from some n tuple that does not intersect in Just
+randomTablesH1 :: Random.RandomGen g => Int -> Int -> ([Table], g) -> Maybe ([Table], g)
+randomTablesH1 n m = randomTablesF randomTablesI1 randomTablesJ1 randomTablesK1 n m
+
+randomTablesI1 :: Random.RandomGen g => (Table, g) -> (Table, g)
+randomTablesI1 ((Dimension d, a),g) = let
+ (b,h) = catalyze (\i -> Random.randomR (-100.0,100.0) i) g (Matrix.size a)
+ in ((Dimension d, Matrix.fromList b), h)
+
+randomTablesJ1 :: Maybe Point -> Bool
+randomTablesJ1 a = a == Nothing
+
+randomTablesK1 :: Int -> Int
+randomTablesK1 n = n
+
+-- rerandomize some plane from some n+1 tuple that does intersect to Just
+randomTablesH2 :: Random.RandomGen g => Int -> Int -> ([Table], g) -> Maybe ([Table], g)
+randomTablesH2 n m = randomTablesF randomTablesI2 randomTablesJ2 randomTablesK2 n m
+
+randomTablesI2 :: Random.RandomGen g => (Table, g) -> (Table, g)
+randomTablesI2 = randomTablesI1
+
+randomTablesJ2 :: Maybe Point -> Bool
+randomTablesJ2 a = a /= Nothing
+
+randomTablesK2 :: Int -> Int
+randomTablesK2 n = succ n
+
 solveVectors :: Int -> [Vector] -> (Int -> [Vector] -> Int -> Int -> Double) -> (Int -> [Vector] -> Int -> Double) -> Maybe Vector
 solveVectors n w f g = let
  first = solveVectorsF n w f g
@@ -1092,6 +1169,20 @@ intersectPlanesF n w a b
 intersectPlanesG :: Int -> [Vector] -> Int -> Double
 intersectPlanesG n w a = negate ((Matrix.toList (w !! a)) !! (pred n))
 
+-- TODO remove intersecPlane and rename intersecTable to intersecPlane
+intersectTables :: Int -> [Table] -> Maybe Point
+intersectTables n w = fmap vectorToPoint (solveVectors n (map snd (map tableToVector w)) intersectTablesF intersectTablesG)
+
+intersectTablesF :: Int -> [Vector] -> Int -> Int -> Double
+intersectTablesF n w a b
+ | b == index = (-1.0)
+ | otherwise = (list !! b) - (list !! index) where
+ index = pred n
+ list = Matrix.toList (w !! a)
+
+intersectTablesG :: Int -> [Vector] -> Int -> Double
+intersectTablesG n w a = negate ((Matrix.toList (w !! a)) !! (pred n))
+
 -- z0 = hm + x0*(h0-hm) + y0*(h1-hm) + ...
 -- z0 = h0*x0 + h1*y0 + ... + hm*(1-x0-y0-...)
 constructPlane :: Int -> [Point] -> Maybe Plane
@@ -1106,6 +1197,20 @@ constructPlaneF n v a b
 
 constructPlaneG :: Int -> [Vector] -> Int -> Double
 constructPlaneG n v a = (Matrix.toList (v !! a)) !! (pred n)
+
+-- TODO remove constructPlane and rename constructTable to constructPlane
+constructTable :: Int -> [Point] -> Maybe Table
+constructTable n v = fmap (\x -> vectorToTable (Dimension (pred n), x)) (solveVectors n (map pointToVector v) constructTableF constructTableG)
+
+constructTableF :: Int -> [Vector] -> Int -> Int -> Double
+constructTableF n v a b
+ | b == index = 1.0 - (fold' (+) (take index list) 0.0)
+ | otherwise = list !! b where
+ index = pred n
+ list = Matrix.toList (v !! a)
+
+constructTableG :: Int -> [Vector] -> Int -> Double
+constructTableG n v a = (Matrix.toList (v !! a)) !! (pred n)
 
 isAbovePlane :: Point -> Plane -> Bool
 isAbovePlane v w = (howAbovePlane v w) > 0.0
@@ -1122,14 +1227,30 @@ howAbovePlane v w = let
  planeV = Matrix.fromList (map (\x -> x - planeS) planeT)
  in pointS - ((Matrix.dot planeV pointV) + planeS)
 
+-- TODO remove AbovePlane and rename AboveTable to AbovePlane
+isAboveTable :: Point -> Table -> Bool
+isAboveTable v w = (howAboveTable v w) > 0.0
+
+howAboveTable :: Point -> Table -> Double
+howAboveTable v (d,w) = let
+ pointL = Matrix.toList v
+ planeL = Matrix.toList w
+ pointS = last pointL
+ planeS = last planeL
+ pointT = take (pred (length pointL)) pointL
+ planeT = take (pred (length planeL)) planeL
+ pointV = Matrix.fromList pointT
+ planeV = Matrix.fromList (map (\x -> x - planeS) planeT)
+ in pointS - ((Matrix.dot planeV pointV) + planeS)
+
 -- return space with sidednesses determined by given planes
-spaceFromPlanes :: Int -> [Plane] -> Space
+spaceFromPlanes :: Int -> [Table] -> Space
 spaceFromPlanes n w
  | m == 0 = []
  | n == 0 = replicate m [[Region 0],[]]
  | m <= n = placeToSpace (powerSpace (boundaryHoles m []))
  | n == 1 = let
-  vector = map planeToVector w
+  vector = map snd (map tableToVector w)
   scalar = map (\x -> head (Matrix.toList x)) vector
   sorted = sortBy compare scalar
   index = map (\x -> elemIndex' x sorted) scalar
@@ -1150,40 +1271,40 @@ spaceFromPlanes n w
   -- find intersection points on plane to add
   tuples = subsets (pred n) indexes
   vertices = map (\x -> plane:(subset x planes)) tuples
-  points = map (\x -> fromJust (intersectPlanes n x)) vertices
+  points = map (\x -> fromJust (intersectTables n x)) vertices
   -- convert intersection points to sides and take to space
   keep = concatMap (spaceFromPlanesF planes place) (zip tuples points)
   sect = embedSpace keep place -- convert regions to place
   -- return space with found regions divided by new boundary
   [bound] = boundaryHoles 1 bounds
   [one,other] = divideSpace bound sect place
-  point = fromJust (intersectPlanes n sample)
+  point = fromJust (intersectTables n sample)
   side = vertexWrtBoundary bound vertex (placeToSpace one)
-  valid = (sideToBool side) == (isAbovePlane point plane)
+  valid = (sideToBool side) == (isAboveTable point plane)
   result = if valid then one else other
   in placeToSpace result where
  m = length w
 
 -- return super-region containing point that is intersection of planes with associated indices
 -- assume place has sidedness equal to isAbovePlane of corresponding plane
-spaceFromPlanesF :: [Plane] -> Place -> ([Int], Point) -> [Region]
+spaceFromPlanesF :: [Table] -> Place -> ([Int], Point) -> [Region]
 spaceFromPlanesF w s (b, v) = let
  planes = fold' (\x y -> unplace x y) b w
  bounds = (boundariesOfPlace s) \\ (map Boundary b)
- degen = map (\x -> if isAbovePlane v x then [[],[Region 0]] else [[Region 0],[]]) planes
+ degen = map (\x -> if isAboveTable v x then [[],[Region 0]] else [[Region 0],[]]) planes
  in takeRegions (zipPlace bounds degen) s
 
 -- return planes with sidednesses as specified by given dimension and space
-planesFromSpace :: Int -> Space -> [Plane]
+planesFromSpace :: Int -> Space -> [Table]
 planesFromSpace n s
- | n == 0 = replicate m (Matrix.vector [])
- | m <= n = take m (Matrix.toColumns (Matrix.ident n))
+ | n == 0 = replicate m (Dimension (pred n), Matrix.vector [])
+ | m <= n = map (\x -> (Dimension (pred n), x)) (take m (Matrix.toColumns (Matrix.ident n)))
  | n == 1 = let
   [[[region],_]] = filter (\[x,_] -> (length x) == 1) s
   half = map (\[x,y] -> if elem region x then x else y) s
   scalar = map (\x -> 1.0 * (fromIntegral (length x))) half
   vector = map (\x -> Matrix.fromList [x]) scalar
-  in map vectorToPlane vector
+  in map (\x -> vectorToTable (Dimension (pred n), x)) vector
  | otherwise = let
   index = pred m
   bound = Boundary index
@@ -1201,8 +1322,8 @@ planesFromSpace n s
   mirror = map notOfSide sides
   -- construct plane through vertex planes interpreted as copoints
   interpret = map (\x -> subset x planes) tuples
-  copoints = map2 (\x -> vectorToPoint (planeToVector x)) interpret
-  coplanes = map (\x -> fromJust (constructPlane n x)) copoints
+  copoints = map2 (\x -> vectorToPoint (snd (tableToVector x))) interpret
+  coplanes = map (\x -> fromJust (constructTable n x)) copoints
   -- convert coplanes to cospace with up-down sidedeness
   cospace = spaceFromPlanes n coplanes -- uses isAbovePlane for sidedness in cospace
   -- find cosides that matches vertices wrt chosen boundary
@@ -1212,23 +1333,23 @@ planesFromSpace n s
   -- find copoint in coregion
   copoint = planesFromSpaceG n coregion cospace coplanes
   -- interpret copoint as plane to add
-  in planes ++ [vectorToPlane . pointToVector $ copoint] where
+  in planes ++ [vectorToTable . (\x -> (Dimension (pred n), pointToVector x)) $ copoint] where
  m = length s
 
 -- return average of corners of coregeion
-planesFromSpaceF :: Int -> Region -> Space -> [Plane] -> Point
+planesFromSpaceF :: Int -> Region -> Space -> [Table] -> Point
 planesFromSpaceF n region space planes = let
  corners = attachedFacets n region space
  indexes = map2 (\(Boundary x) -> x) corners
  numeric = map (\x -> subset x planes) indexes
- points = map (\x -> fromJust (intersectPlanes n x)) numeric
+ points = map (\x -> fromJust (intersectTables n x)) numeric
  zero = Matrix.fromList (replicate n 0.0)
  factor = 1.0 / (fromIntegral (length points))
  total = fold' (\x y -> Matrix.add x y) points zero
  in Matrix.scale factor total
 
 -- if outside, find point some distance out on line to coregion from other outside
-planesFromSpaceG :: Int -> Region -> Space -> [Plane] -> Point
+planesFromSpaceG :: Int -> Region -> Space -> [Table] -> Point
 planesFromSpaceG n r s p
  | outsideOfRegionExists r s = let
   feather = planesFromSpaceF n (outsideOfRegion r s) s p

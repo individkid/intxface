@@ -35,21 +35,22 @@ mainG fdx state = do
  putStrLn val
  mainH fdx state change
 
+-- TODO change Plane in State to Table
 mainH :: Int -> State -> Change -> IO ()
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
- numeric = scalarToPlane idx a val
+ numeric = scalarToPlane idx (map (\x -> (Dimension 2, x)) a) val
  symbolic = spaceFromPlanes 3 numeric
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
+ in mainG fdx (State (map (\(_,x) -> x) numeric) symbolic subsets coins backs)
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (ChangeA5B6 val)) = let
  symbolic = nestedToHalf idx b val
  numeric = planesFromSpace 3 symbolic
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
+ in mainG fdx (State (map (\(_,x) -> x) numeric) symbolic subsets coins backs)
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B8 val)) = let
  subsets = intToSubset idx c val
  coins = mainI b subsets d
@@ -195,13 +196,13 @@ mainNK backref first next@(boundary,corner) done
  found = head (filter (\x -> x /= corner) (fromMaybe [] (Map.lookup boundary backref)))
  other = head (filter (\x -> x /= boundary) found)
 
-scalarToPlane :: Int -> [Plane] -> [Number] -> [Plane]
+scalarToPlane :: Int -> [Table] -> [Number] -> [Table]
 scalarToPlane idx planes scalars
  | lim <= num = take idx planes Prelude.++ rep Prelude.++ drop lim planes
  | idx <= num = take idx planes Prelude.++ rep
  | otherwise = undefined where
  num = length planes; lim = idx + (length scalars)
- rep = map (\(Number (NumberA1 floats)) -> Matrix.fromList (map GHC.float2Double floats)) scalars
+ rep = map (\x -> (Dimension 2, x)) (map (\(Number (NumberA1 floats)) -> Matrix.fromList (map GHC.float2Double floats)) scalars)
 nestedToHalf :: Int -> Space -> [Nested] -> Space
 nestedToHalf idx space nesteds
  | lim <= num = take idx space Prelude.++ rep Prelude.++ drop lim space
