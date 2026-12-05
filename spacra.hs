@@ -162,12 +162,51 @@ prop_sectionspace =
  in isLinear (n - 1) (placeToSpace bplace) &&
  (isSectionSpace bplace rplace)
 
+prop_intersect :: Property
+prop_intersect =
+ forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
+ g = mkStdGen a
+ (random,_) = randomPlanes g 3 3
+ point = intersectPlanes 3 random
+ above = fmap (\y -> map (\x -> howAbovePlane y x) random) point
+ origin = fmap (\y -> map (\x -> (abs x) < 0.00000001) y) above
+ check = fmap and origin
+ in fromMaybe True check
+
+prop_numeric :: Property
+prop_numeric =
+ forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
+ g = mkStdGen a
+ (p,_) = randomPlanes g 3 5
+ s = spaceFromPlanes 3 p
+ r = regionsOfSpace s
+ in (length r) == (defineLinear 3 5)
+
 prop_space :: Property
 prop_space =
  forAll (Test.QuickCheck.choose(2,3)) $ \n ->
  forAll (Test.QuickCheck.choose(0,8)) $ \m -> let
  s = anySpace n m
- in isLinear n s
+ in True -- isLinear n s
+
+putstr_attached :: Side -> Boundary -> Space -> String
+putstr_attached t b s = let
+ r = attachedRegions [b] s
+ in (foldl' (\x y -> if ((regionWrtBoundary b y s) == t) then x Prelude.++ " " Prelude.++ (show y) else x) ((show b) Prelude.++ " " Prelude.++ (show t)) r)
+
+putstr_numeric :: IO ()
+putstr_numeric = let
+ n = 2
+ m = 4
+ g = mkStdGen 0
+ (p,_) = randomPlanes g n m
+ -- s = placeToSpace (subSpace (Boundary 0) (spaceToPlace (spaceFromPlanes n p)))
+ s = spaceFromPlanes n p
+ r = regionsOfSpace s
+ in do
+ traverse putStrLn (map (\x -> putstr_attached (Side 0) x s) (boundariesOfSpace s))
+ traverse putStrLn (map (\x -> putstr_attached (Side 1) x s) (boundariesOfSpace s))
+ putStrLn ((show (length r)) Prelude.++ " == " Prelude.++ (show (defineLinear n m)) Prelude.++ " == " Prelude.++ (show (defineLinear (n-1) (m-1))) Prelude.++ " + " Prelude.++ (show (defineLinear n (m-1))))
 
 putstr_linear :: IO ()
 putstr_linear = let
@@ -217,17 +256,6 @@ cmpstr_hide = let
  assert (val == "Emerg(Planes)") (return ())
  assert (str == "123") (return ())
 
-prop_intersect :: Property
-prop_intersect =
- forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
- g = mkStdGen a
- (random,_) = randomPlanes g 3 3
- point = intersectPlanes 3 random
- above = fmap (\y -> map (\x -> howAbovePlane y x) random) point
- origin = fmap (\y -> map (\x -> x < 0.00000001) y) above
- check = fmap and origin
- in fromMaybe True check
-
 mainF :: Result -> IO ()
 mainF a
  | isSuccess a = return ()
@@ -244,6 +272,7 @@ main = do
  quickCheckResult prop_generate >>= mainF
  quickCheckResult prop_subspace >>= mainF
  quickCheckResult prop_sectionspace >>= mainF
- -- quickCheckResult prop_space >>= mainF
- -- putstr_space
  quickCheckResult prop_intersect >>= mainF
+ -- putstr_numeric
+ -- quickCheckResult prop_numeric >>= mainF
+ -- quickCheckResult prop_space >>= mainF

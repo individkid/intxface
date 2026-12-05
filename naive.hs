@@ -17,6 +17,7 @@ type Space = [[[Region]]] -- assume equal covers
 type Dual = [[[Boundary]]] -- now Boundary is arbitrary
 type Place = [(Boundary,[[Region]])] -- assume one-to-one
 type Plual = [(Region,[[Boundary]])] -- dual of place
+type Trace = [[[[Boundary]]]] -- covers of vertices
 type Part = [(Boundary,Side)]
 class Perm p where
  refinePerm :: p -> [p] -- generate permutations of next order of quality significance
@@ -322,7 +323,10 @@ regionWrtBoundary (Boundary b) r s = Side (findIndex' (\a -> elem r a) (s !! b))
 
 -- side of vertex identified by n boundaries
 vertexWrtBoundary :: Boundary -> [Boundary] -> Space -> Side
-vertexWrtBoundary b r s = regionWrtBoundary b (head (attachedRegions r s)) s
+vertexWrtBoundary b r s
+ | a == [] = Side 0
+ | otherwise = regionWrtBoundary b (head a) s where
+ a = attachedRegions r s
 
 -- return per boundary side of region
 sidesOfRegion :: Region -> Space -> [Side]
@@ -1130,7 +1134,7 @@ spaceFromPlanes n w
   indexes = indices index
   bounds = map Boundary indexes
   space = spaceFromPlanes n planes -- assume one-to-one between space and planes
-  place = zipPlace bounds space
+  place :: Place = zipPlace bounds space -- pairs of boundary and halfspace region set pairs
   sample = take n planes
   vertex = take n bounds
   -- find intersection points on plane to add
