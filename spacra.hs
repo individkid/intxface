@@ -213,8 +213,8 @@ putstr_linear = let
  n = 3
  m = 4
  s = anySpace n m
- in 
- putStrLn (show (isLinear n s))
+ r = regionsOfSpace s
+ in putStrLn ((show (isLinear n s)) Prelude.++ " == " Prelude.++ (show (length r)) Prelude.++ " == " Prelude.++ (show (defineLinear n m)))
 
 putstr_space :: IO ()
 putstr_space = let
@@ -275,4 +275,5 @@ main = do
  quickCheckResult prop_intersect >>= mainF
  -- putstr_numeric
  -- quickCheckResult prop_numeric >>= mainF
+ -- putstr_linear -- anySpace is nontrivial; it calls superSpace; allSpace is even worse; it calls equivSpace
  -- quickCheckResult prop_space >>= mainF

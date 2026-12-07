@@ -4,7 +4,7 @@ module Naive where
 
 import Prelude hiding ((++))
 import Data.List (sort, sortBy, foldl', elemIndex, findIndex, find)
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Bits (xor, shift, testBit)
 import qualified Numeric.LinearAlgebra as Matrix
 import qualified System.Random as Random
@@ -126,6 +126,16 @@ welldefF ((a0,b0):(a1,b1):c2)
  (a2,b2):c3 = welldefF ((a1,b1):c2)
 welldefF [(a,b)] = [(a,[b])]
 welldefF [] = []
+
+wellset :: Ord a => [a] -> [a]
+wellset a = wellsetF (checkSort a)
+
+wellsetF :: Eq a => [a] -> [a]
+wellsetF (a:b:c)
+ | a == b = wellsetF (b:c)
+ | otherwise = a:(wellsetF (b:c))
+wellsetF [a] = [a]
+wellsetF [] = []
 
 -- ++ is as in Data.List except welldef
 (++) :: Ord a => [a] -> [a] -> [a]
@@ -327,6 +337,14 @@ vertexWrtBoundary b r s
  | a == [] = Side 0
  | otherwise = regionWrtBoundary b (head a) s where
  a = attachedRegions r s
+
+-- all unordered n-tuples of given
+verticesOfBoundaries :: Int -> [Boundary] -> [[Boundary]]
+verticesOfBoundaries n s
+ | n < (length s) = []
+ | n == (length s) = [s]
+ | otherwise = let (a:b) = s
+ in concat [map (a:) (verticesOfBoundaries (n-1) b),verticesOfBoundaries n b]
 
 -- return per boundary side of region
 sidesOfRegion :: Region -> Space -> [Side]
@@ -1112,6 +1130,30 @@ howAbovePlane v (d,w) = let
  planeV = Matrix.fromList (map (\x -> x - planeS) planeT)
  in pointS - ((Matrix.dot planeV pointV) + planeS)
 
+traceFromSpace :: Int -> Space -> Trace
+traceFromSpace n s = let
+ bounds :: [Boundary] = map Boundary (indices (length s))
+ vertices :: [[Boundary]] = verticesOfBoundaries n bounds
+ sides :: [Side] = map Side (indices 2)
+ in map (\b -> map (\u -> filter (\v -> (vertexWrtBoundary b v s) == u) vertices) sides) bounds
+
+spaceFromTrace :: Int -> Trace -> Space
+spaceFromTrace n t = let
+ axes :: [Boundary] = map Boundary (indices n)
+ power :: Space = placeToSpace (powerSpace axes)
+ polies :: [Region] = regionsOfSpace power
+ bounds :: [Boundary] = map Boundary (indices (length t))
+ vertices :: [[Boundary]] = verticesOfBoundaries n bounds
+ repreps :: [(Region,[Boundary])] = [(x, y) | x <- polies, y <- vertices]
+ regions :: [Region] = map Region (indices (length repreps))
+ in spaceFromTraceF power (zip regions repreps) (zip bounds t)
+spaceFromTraceF :: Space -> [(Region,(Region,[Boundary]))] -> [(Boundary,[[[Boundary]]])] -> Space
+spaceFromTraceF s r b = map (\x -> map (\y -> wellset (map fst (filter (\z -> (spaceFromTraceG s z x) == (Side y)) r))) (indices 2)) b
+spaceFromTraceG :: Space -> (Region,(Region,[Boundary])) -> (Boundary,[[[Boundary]]]) -> Side
+spaceFromTraceG s (r,v) (b,w) = case (elemIndex b (snd v)) of
+ (Just x) -> regionWrtBoundary (Boundary x) (fst v) s
+ Nothing -> if (elem (snd v) (head w)) then (Side 0) else (Side 1)
+
 -- return space with sidednesses determined by given planes
 spaceFromPlanes :: Int -> [Table] -> Space
 spaceFromPlanes n w
@@ -1128,102 +1170,34 @@ spaceFromPlanes n w
   full = map (\(x,y) -> [x,y]) (zip left right)
   in map3 Region full
  | otherwise = let
+  origin :: Point = vectorToPoint (Matrix.fromList (take n (repeat 0.0)))
   index = pred m
-  plane = last w
-  planes = take index w
-  indexes = indices index
-  bounds = map Boundary indexes
-  space = spaceFromPlanes n planes -- assume one-to-one between space and planes
-  place :: Place = zipPlace bounds space -- pairs of boundary and halfspace region set pairs
-  sample = take n planes
-  vertex = take n bounds
-  -- find intersection points on plane to add
-  tuples = subsets (pred n) indexes
-  vertices = map (\x -> plane:(subset x planes)) tuples
-  points = map (\x -> fromJust (intersectPlanes n x)) vertices
-  -- convert intersection points to sides and take to space
-  keep = concatMap (spaceFromPlanesF planes place) (zip tuples points)
-  sect = embedSpace keep place -- convert regions to place
-  -- return space with found regions divided by new boundary
-  [bound] = boundaryHoles 1 bounds
-  [one,other] = divideSpace bound sect place
-  point = fromJust (intersectPlanes n sample)
-  side = vertexWrtBoundary bound vertex (placeToSpace one)
-  valid = (sideToBool side) == (isAbovePlane point plane)
-  result = if valid then one else other
-  in placeToSpace result where
+  space :: Space = spaceFromPlanes n (take index w) -- assume one-to-one between space and planes
+  trace :: Trace = traceFromSpace n space
+  bounds = (map Boundary (indices index))
+  bound = Boundary index
+  planes :: [Table] = take index w -- planes corresponding to bounds
+  plane :: Table = last w -- plane corresponding to bound
+  prev :: [[Boundary]] = verticesOfBoundaries n bounds -- vertices not on bound for adding to post
+  postv :: [[Boundary]] = map (bound:) (verticesOfBoundaries (n-1) bounds) -- vertices on bound for adding to pre
+  prep :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) prev -- points corresponding to prev for comparing wrt plane
+  postp :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) postv -- points corresponding to postv for comparing wrt planes
+  pre :: Trace = map (spaceFromPlanesF (zip postv postp)) (zip3 bounds planes trace) -- add vertices on bound to one or the other half in each boundary of trace 
+  post :: Trace = [spaceFromPlanesF (zip prev prep) (bound,plane,[[],[]])] -- put vertices not on bound in one or the other half of new boundary for trace
+  in spaceFromTrace n (concat [pre,post]) where
  m = length w
 
--- return super-region containing point that is intersection of planes with associated indices
--- assume place has sidedness equal to isAbovePlane of corresponding plane
-spaceFromPlanesF :: [Table] -> Place -> ([Int], Point) -> [Region]
-spaceFromPlanesF w s (b, v) = let
- planes = fold' (\x y -> unplace x y) b w
- bounds = (boundariesOfPlace s) \\ (map Boundary b)
- degen = map (\x -> if isAbovePlane v x then [[],[Region 0]] else [[Region 0],[]]) planes
- in takeRegions (zipPlace bounds degen) s
+spaceFromPlanesF :: [([Boundary],Point)] -> (Boundary,Table,[[[Boundary]]]) -> [[[Boundary]]]
+spaceFromPlanesF vert (x,y,z) = foldl' (\z (v,w) -> spaceFromPlanesG v w x y z) z vert
 
--- return planes with sidednesses as specified by given dimension and space
-planesFromSpace :: Int -> Space -> [Table]
-planesFromSpace n s
- | n == 0 = replicate m (Dimension (pred n), Matrix.vector [])
- | m <= n = map (\x -> (Dimension (pred n), x)) (take m (Matrix.toColumns (Matrix.ident n)))
- | n == 1 = let
-  [[[region],_]] = filter (\[x,_] -> (length x) == 1) s
-  half = map (\[x,y] -> if elem region x then x else y) s
-  scalar = map (\x -> 1.0 * (fromIntegral (length x))) half
-  vector = map (\x -> Matrix.fromList [x]) scalar
-  in map (\x -> vectorToPlane (Dimension (pred n), x)) vector
+spaceFromPlanesG :: [Boundary] -> Point -> Boundary -> Table -> [[[Boundary]]] -> [[[Boundary]]]
+spaceFromPlanesG v p o q b
+ | elem o v = b
  | otherwise = let
-  index = pred m
-  bound = Boundary index
-  -- recurse with one fewer boundary
-  place = zipPlace (map Boundary (indices m)) s
-  sub = subSpace bound place
-  space = placeToSpace sub
-  planes = planesFromSpace n space
-  -- find vertices
-  indexes = indices index
-  tuples = subsets n indexes
-  vertices = map2 Boundary tuples
-  -- find sides of vertices wrt chosen boundary
-  sides = map (\x -> vertexWrtBoundary bound x s) vertices
-  mirror = map notOfSide sides
-  -- construct plane through vertex planes interpreted as copoints
-  interpret = map (\x -> subset x planes) tuples
-  copoints = map2 (\x -> vectorToPoint (snd (planeToVector x))) interpret
-  coplanes = map (\x -> fromJust (constructPlane n x)) copoints
-  -- convert coplanes to cospace with up-down sidedeness
-  cospace = spaceFromPlanes n coplanes -- uses isAbovePlane for sidedness in cospace
-  -- find cosides that matches vertices wrt chosen boundary
-  valid = regionOfSidesExists sides cospace
-  cosides = if valid then sides else mirror
-  coregion = regionOfSides cosides cospace
-  -- find copoint in coregion
-  copoint = planesFromSpaceG n coregion cospace coplanes
-  -- interpret copoint as plane to add
-  in planes ++ [vectorToPlane . (\x -> (Dimension (pred n), pointToVector x)) $ copoint] where
- m = length s
+ vset :: [[Boundary]] = [v]
+ left :: [[Boundary]] = head b
+ right :: [[Boundary]] = last b
+ in if (isAbovePlane p q) then [vset ++ left, right] else [left, vset ++ right]
 
--- return average of corners of coregeion
-planesFromSpaceF :: Int -> Region -> Space -> [Table] -> Point
-planesFromSpaceF n region space planes = let
- corners = attachedFacets n region space
- indexes = map2 (\(Boundary x) -> x) corners
- numeric = map (\x -> subset x planes) indexes
- points = map (\x -> fromJust (intersectPlanes n x)) numeric
- zero = Matrix.fromList (replicate n 0.0)
- factor = 1.0 / (fromIntegral (length points))
- total = fold' (\x y -> Matrix.add x y) points zero
- in Matrix.scale factor total
-
--- if outside, find point some distance out on line to coregion from other outside
-planesFromSpaceG :: Int -> Region -> Space -> [Table] -> Point
-planesFromSpaceG n r s p
- | outsideOfRegionExists r s = let
-  feather = planesFromSpaceF n (outsideOfRegion r s) s p
-  shaft = Matrix.add arrow (Matrix.scale (-1.0) feather)
-  factor = 0.1 / (sqrt (Matrix.dot shaft shaft))
-  in Matrix.add arrow (Matrix.scale factor shaft)
- | otherwise = arrow where
- arrow = planesFromSpaceF n r s p
+planesFromSpace :: Int -> Space -> [Table]
+planesFromSpace = undefined
