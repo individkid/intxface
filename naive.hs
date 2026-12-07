@@ -1171,11 +1171,11 @@ spaceFromPlanes n w
   in map3 Region full
  | otherwise = let
   origin :: Point = vectorToPoint (Matrix.fromList (take n (repeat 0.0)))
-  index = pred m
+  index :: Int = pred m
   space :: Space = spaceFromPlanes n (take index w) -- assume one-to-one between space and planes
   trace :: Trace = traceFromSpace n space
-  bounds = (map Boundary (indices index))
-  bound = Boundary index
+  bounds :: [Boundary] = (map Boundary (indices index))
+  bound :: Boundary = Boundary index
   planes :: [Table] = take index w -- planes corresponding to bounds
   plane :: Table = last w -- plane corresponding to bound
   prev :: [[Boundary]] = verticesOfBoundaries n bounds -- vertices not on bound for adding to post
@@ -1184,7 +1184,7 @@ spaceFromPlanes n w
   postp :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) postv -- points corresponding to postv for comparing wrt planes
   pre :: Trace = map (spaceFromPlanesF (zip postv postp)) (zip3 bounds planes trace) -- add vertices on bound to one or the other half in each boundary of trace 
   post :: Trace = [spaceFromPlanesF (zip prev prep) (bound,plane,[[],[]])] -- put vertices not on bound in one or the other half of new boundary for trace
-  in spaceFromTrace n (concat [pre,post]) where
+  in spaceFromTrace n (pre ++ post) where
  m = length w
 
 spaceFromPlanesF :: [([Boundary],Point)] -> (Boundary,Table,[[[Boundary]]]) -> [[[Boundary]]]
@@ -1195,8 +1195,7 @@ spaceFromPlanesG v p o q b
  | elem o v = b
  | otherwise = let
  vset :: [[Boundary]] = [v]
- left :: [[Boundary]] = head b
- right :: [[Boundary]] = last b
+ [left,right] :: [[[Boundary]]] = b
  in if (isAbovePlane p q) then [vset ++ left, right] else [left, vset ++ right]
 
 planesFromSpace :: Int -> Space -> [Table]
