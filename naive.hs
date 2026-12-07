@@ -1144,15 +1144,15 @@ spaceFromTrace n t = let
  polies :: [Region] = regionsOfSpace power
  bounds :: [Boundary] = map Boundary (indices (length t))
  vertices :: [[Boundary]] = verticesOfBoundaries n bounds
- repreps :: [(Region,[Boundary])] = [(x, y) | x <- polies, y <- vertices]
- regions :: [Region] = map Region (indices (length repreps))
- in spaceFromTraceF power (zip regions repreps) (zip bounds t)
-spaceFromTraceF :: Space -> [(Region,(Region,[Boundary]))] -> [(Boundary,[[[Boundary]]])] -> Space
+ regions :: [(Region,[Boundary])] = [(x, y) | x <- polies, y <- vertices]
+ in spaceFromTraceF power regions (zip bounds t)
+spaceFromTraceF :: Space -> [(Region,[Boundary])] -> [(Boundary,[[[Boundary]]])] -> Space
 spaceFromTraceF s r b = map (\x -> map (\y -> wellset (map fst (filter (\z -> (spaceFromTraceG s z x) == (Side y)) r))) (indices 2)) b
-spaceFromTraceG :: Space -> (Region,(Region,[Boundary])) -> (Boundary,[[[Boundary]]]) -> Side
-spaceFromTraceG s (r,v) (b,w) = case (elemIndex b (snd v)) of
- (Just x) -> regionWrtBoundary (Boundary x) (fst v) s
- Nothing -> if (elem (snd v) (head w)) then (Side 0) else (Side 1)
+spaceFromTraceG :: Space -> (Region,[Boundary]) -> (Boundary,[[[Boundary]]]) -> Side
+spaceFromTraceG s (r,v) (b,w) = spaceFromTraceH s (elemIndex b v) r v w
+spaceFromTraceH :: Space -> (Maybe Int) -> Region -> [Boundary] -> [[[Boundary]]] -> Side
+spaceFromTraceH s (Just x) r _ _ = regionWrtBoundary (Boundary x) r s
+spaceFromTraceH _ Nothing _ v w | (elem v (head w)) = Side 0 | otherwise = Side 1
 
 -- return space with sidednesses determined by given planes
 spaceFromPlanes :: Int -> [Table] -> Space
