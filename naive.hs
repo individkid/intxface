@@ -261,7 +261,7 @@ figurate a b
 -- return how many regions a space of given dimension and boundaries has
 defineLinear :: Int -> Int -> Int
 defineLinear n m
- | (n < 0) || (m < 0) = undefined
+ | (n < 0) || (m < 0) = -1
  | (n == 0) || (m == 0) = 1
  | otherwise = (defineLinear n (pred m)) + (defineLinear (pred n) (pred m))
 
@@ -332,19 +332,22 @@ regionWrtBoundary :: Boundary -> Region -> Space -> Side
 regionWrtBoundary (Boundary b) r s = Side (findIndex' (\a -> elem r a) (s !! b))
 
 -- side of vertex identified by n boundaries
-vertexWrtBoundary :: Boundary -> [Boundary] -> Space -> Side
+vertexWrtBoundary :: Boundary -> [Boundary] -> Space -> Maybe Side
 vertexWrtBoundary b r s
- | a == [] = Side 0
- | otherwise = regionWrtBoundary b (head a) s where
+ | elem b r = Nothing
+ | a == [] = Nothing
+ | otherwise = Just (regionWrtBoundary b (head a) s) where
  a = attachedRegions r s
 
 -- all unordered n-tuples of given
 verticesOfBoundaries :: Int -> [Boundary] -> [[Boundary]]
-verticesOfBoundaries n s
- | n < (length s) = []
- | n == (length s) = [s]
- | otherwise = let (a:b) = s
- in concat [map (a:) (verticesOfBoundaries (n-1) b),verticesOfBoundaries n b]
+verticesOfBoundaries 0 _ = []
+verticesOfBoundaries 1 a = map (\x -> [x]) a
+verticesOfBoundaries n (a:b)
+ | n > (length (a:b)) = []
+ | n == (length (a:b)) = [(a:b)]
+ | otherwise = concat [map (a:) (verticesOfBoundaries (n-1) b),verticesOfBoundaries n b]
+verticesOfBoundaries n [] = []
 
 -- return per boundary side of region
 sidesOfRegion :: Region -> Space -> [Side]
@@ -567,14 +570,14 @@ isSectionSpace s t = let
 -- representation converters
 plualToPlace :: Plual -> Place
 plualToPlace s = let
- bounds = boundariesOfDual (plualToDual s)
+ bounds = boundariesOfPlual s
  left = map (\x -> (x,domain (filter (\(_,[y,_]) -> elem x y) s))) bounds
  right = map (\x -> domain (filter (\(_,[_,y]) -> elem x y) s)) bounds
  in map (\((x,y),z) -> (x,[y,z])) (zip left right)
 
 placeToPlual :: Place -> Plual
 placeToPlual s = let
- regions = regionsOfSpace (placeToSpace s)
+ regions = regionsOfPlace s
  left = map (\x -> (x,domain (filter (\(_,[y,_]) -> elem x y) s))) regions
  right = map (\x -> domain (filter (\(_,[_,y]) -> elem x y) s)) regions
  in map (\((x,y),z) -> (x,[y,z])) (zip left right)
@@ -1135,7 +1138,10 @@ traceFromSpace n s = let
  bounds :: [Boundary] = map Boundary (indices (length s))
  vertices :: [[Boundary]] = verticesOfBoundaries n bounds
  sides :: [Side] = map Side (indices 2)
- in map (\b -> map (\u -> filter (\v -> (vertexWrtBoundary b v s) == u) vertices) sides) bounds
+ in map (\b -> map (\u -> filter (\v -> traceFromSpaceF (vertexWrtBoundary b v s) u) vertices) sides) bounds
+traceFromSpaceF :: Maybe Side -> Side -> Bool
+traceFromSpaceF Nothing _ = False
+traceFromSpaceF (Just x) y = x == y
 
 spaceFromTrace :: Int -> Trace -> Space
 spaceFromTrace n t = let
@@ -1145,9 +1151,11 @@ spaceFromTrace n t = let
  bounds :: [Boundary] = map Boundary (indices (length t))
  vertices :: [[Boundary]] = verticesOfBoundaries n bounds
  regions :: [(Region,[Boundary])] = [(x, y) | x <- polies, y <- vertices]
- in spaceFromTraceF power regions (zip bounds t)
-spaceFromTraceF :: Space -> [(Region,[Boundary])] -> [(Boundary,[[[Boundary]]])] -> Space
-spaceFromTraceF s r b = map (\x -> map (\y -> wellset (map fst (filter (\z -> (spaceFromTraceG s z x) == (Side y)) r))) (indices 2)) b
+ space :: Space = spaceFromTraceF power (zip (map Region (indices (length regions))) regions) (zip bounds t)
+ dual :: Dual = wellset (spaceToDual space)
+ in dualToSpace dual
+spaceFromTraceF :: Space -> [(Region,(Region,[Boundary]))] -> [(Boundary,[[[Boundary]]])] -> Space
+spaceFromTraceF s r b = map (\x -> map (\y -> map fst (filter (\(_,z) -> (spaceFromTraceG s z x) == (Side y)) r)) (indices 2)) b
 spaceFromTraceG :: Space -> (Region,[Boundary]) -> (Boundary,[[[Boundary]]]) -> Side
 spaceFromTraceG s (r,v) (b,w) = spaceFromTraceH s (elemIndex b v) r v w
 spaceFromTraceH :: Space -> (Maybe Int) -> Region -> [Boundary] -> [[[Boundary]]] -> Side
@@ -1179,7 +1187,7 @@ spaceFromPlanes n w
   planes :: [Table] = take index w -- planes corresponding to bounds
   plane :: Table = last w -- plane corresponding to bound
   prev :: [[Boundary]] = verticesOfBoundaries n bounds -- vertices not on bound for adding to post
-  postv :: [[Boundary]] = map (bound:) (verticesOfBoundaries (n-1) bounds) -- vertices on bound for adding to pre
+  postv :: [[Boundary]] = map ([bound] ++) (verticesOfBoundaries (n-1) bounds) -- vertices on bound for adding to pre
   prep :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) prev -- points corresponding to prev for comparing wrt plane
   postp :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) postv -- points corresponding to postv for comparing wrt planes
   pre :: Trace = map (spaceFromPlanesF (zip postv postp)) (zip3 bounds planes trace) -- add vertices on bound to one or the other half in each boundary of trace 
@@ -1192,7 +1200,7 @@ spaceFromPlanesF vert (x,y,z) = foldl' (\z (v,w) -> spaceFromPlanesG v w x y z) 
 
 spaceFromPlanesG :: [Boundary] -> Point -> Boundary -> Table -> [[[Boundary]]] -> [[[Boundary]]]
 spaceFromPlanesG v p o q b
- | elem o v = b
+ | (elem o v) = b
  | otherwise = let
  vset :: [[Boundary]] = [v]
  [left,right] :: [[[Boundary]]] = b

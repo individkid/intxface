@@ -175,12 +175,14 @@ prop_intersect =
 
 prop_numeric :: Property
 prop_numeric =
- forAll (Test.QuickCheck.choose (-100000,100000)) $ \a -> let
+ forAll (Test.QuickCheck.choose (-100000,100000)) $ \a ->
+ forAll (Test.QuickCheck.choose(2,3)) $ \n ->
+ forAll (Test.QuickCheck.choose(0,8)) $ \m -> let
  g = mkStdGen a
- (p,_) = randomPlanes g 3 5
- s = spaceFromPlanes 3 p
+ (p,_) = randomPlanes g n m
+ s = spaceFromPlanes n p
  r = regionsOfSpace s
- in (length r) == (defineLinear 3 5)
+ in (length r) == (defineLinear n m)
 
 prop_space :: Property
 prop_space =
