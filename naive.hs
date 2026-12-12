@@ -1149,14 +1149,24 @@ spaceFromPlanes n w
   in map3 Region full
  | otherwise = let
   sides :: [Side] = map Side (indices 2)
-  origin :: Point = vectorToPoint (Matrix.fromList (take n (repeat 0.0)))
   bounds :: [Boundary] = map Boundary (indices m)
   verts :: [[Boundary]] = verticesOfBoundaries n bounds
   power :: Space = placeToSpace (powerSpace (map Boundary (indices n)))
   polys :: [Region] = regionsOfSpace power
   pairs :: [(Region,[Boundary])] = concatMap (\x -> map (\y -> (y,x)) polys) verts
+  point :: [[Double]] -> Point
+  point a = vectorToPoint (Matrix.fromList (concat a))
+  slct :: Point -> Int -> [Double]
+  slct p i = [(Matrix.toList p) !! i]
+  fill :: Int -> [Double]
+  fill i = take i (repeat 0.0)
+  repl :: Table -> Point
+  repl (Dimension 0, p) = point [slct p 0, fill (n-1)]
+  repl (Dimension i, p) = point [fill (i-1), slct p i, fill (n-i-1)]
+  dflt :: [Boundary] -> Point
+  dflt ((Boundary i):v) = repl (w !! i)
   inter :: [Boundary] -> Point
-  inter v = fromMaybe origin (intersectPlanes n (map (\(Boundary i) -> w !! i) v))
+  inter v = fromMaybe (dflt v) (intersectPlanes n (map (\(Boundary i) -> w !! i) v))
   filt :: Region -> [Boundary] -> Boundary -> Int -> Side -> Bool
   filt r v b i s = spaceFromPlanesF power r (elemIndex b v) (inter v) (w !! i) s
   half :: Region -> [Boundary] -> Side -> [Boundary]
