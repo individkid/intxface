@@ -11,7 +11,7 @@ import qualified Numeric.LinearAlgebra.Data as Matrix
 import qualified GHC.Float as GHC
 
 data State = State
- [Plane]
+ [Table]
  Space
  [Region]
  [[Boundary]]
@@ -38,19 +38,19 @@ mainG fdx state = do
 -- TODO change Plane in State to Table
 mainH :: Int -> State -> Change -> IO ()
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
- numeric = scalarToPlane idx (map (\x -> (Dimension 2, x)) a) val
+ numeric = scalarToPlane idx a val
  symbolic = spaceFromPlanes 3 numeric
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State (map (\(_,x) -> x) numeric) symbolic subsets coins backs)
+ in mainG fdx (State numeric symbolic subsets coins backs)
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (ChangeA5B6 val)) = let
  symbolic = nestedToHalf idx b val
  numeric = planesFromSpace 3 symbolic
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State (map (\(_,x) -> x) numeric) symbolic subsets coins backs)
+ in mainG fdx (State numeric symbolic subsets coins backs)
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B8 val)) = let
  subsets = intToSubset idx c val
  coins = mainI b subsets d
@@ -65,7 +65,7 @@ mainH fdx (State a b c d e) (Change (ChangeA1 Type.Coins Type.Towrite idx siz) (
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Planes Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Planes Type.Toresp idx siz) (ChangeA5B5 val)) fdx
  mainG fdx state where
- val = planeToNumber idx siz a
+ val = planeToAugment idx siz a
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Halfs Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Halfs Type.Toresp idx siz) (ChangeA5B6 val)) fdx
  mainG fdx state where
@@ -81,7 +81,7 @@ mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Coins Type.Toread idx s
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Points Type.Toresp idx siz) (ChangeA5B9 val)) fdx
  mainG fdx state where
- val = mainM idx siz (map (\x -> (Dimension 2, x)) a) d
+ val = mainM idx siz a d
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Facets Type.Toread 0 0) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Facets Type.Toresp 0 0) (ChangeA5B10 val)) fdx
  mainG fdx state where
@@ -196,13 +196,13 @@ mainNK backref first next@(boundary,corner) done
  found = head (filter (\x -> x /= corner) (fromMaybe [] (Map.lookup boundary backref)))
  other = head (filter (\x -> x /= boundary) found)
 
-scalarToPlane :: Int -> [Table] -> [Number] -> [Table]
+scalarToPlane :: Int -> [Table] -> [Augment] -> [Table]
 scalarToPlane idx planes scalars
  | lim <= num = take idx planes Prelude.++ rep Prelude.++ drop lim planes
  | idx <= num = take idx planes Prelude.++ rep
  | otherwise = undefined where
  num = length planes; lim = idx + (length scalars)
- rep = map (\x -> (Dimension 2, x)) (map (\(Number (NumberA1 floats)) -> Matrix.fromList (map GHC.float2Double floats)) scalars)
+ rep = map (\(Augment (AugmentA1 dim floats)) -> (Dimension dim,Matrix.fromList (map GHC.float2Double floats))) scalars
 nestedToHalf :: Int -> Space -> [Nested] -> Space
 nestedToHalf idx space nesteds
  | lim <= num = take idx space Prelude.++ rep Prelude.++ drop lim space
@@ -229,6 +229,11 @@ planeToNumber idx siz planes = let
  num = length planes; lim = idx + siz
  sub = map (\x -> map GHC.double2Float (Matrix.toList x)) (drop num (take lim planes))
  in map (\x -> Number (NumberA1 x)) sub
+planeToAugment :: Int -> Int -> [Table] -> [Augment]
+planeToAugment idx siz planes = let
+ num = length planes; lim = idx + siz
+ sub = map (\(Dimension x,y) -> (x,map GHC.double2Float (Matrix.toList y))) (drop num (take lim planes))
+ in map (\(x,y) -> Augment (AugmentA1 x y)) sub
 halfToNested :: Int -> Int -> Space -> [Nested]
 halfToNested idx siz space = let
  num = length space; lim = idx + siz
