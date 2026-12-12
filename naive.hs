@@ -1165,8 +1165,10 @@ spaceFromPlanes n w
   repl (Dimension i, p) = point [fill (i-1), slct p i, fill (n-i-1)]
   dflt :: [Boundary] -> Point
   dflt ((Boundary i):v) = repl (w !! i)
+  vrtx :: [Boundary] -> [Table]
+  vrtx v = map (\(Boundary i) -> w !! i) v
   inter :: [Boundary] -> Point
-  inter v = fromMaybe (dflt v) (intersectPlanes n (map (\(Boundary i) -> w !! i) v))
+  inter v = fromMaybe (dflt v) (intersectPlanes n (vrtx v))
   filt :: Region -> [Boundary] -> Boundary -> Int -> Side -> Bool
   filt r v b i s = spaceFromPlanesF power r (elemIndex b v) (inter v) (w !! i) s
   half :: Region -> [Boundary] -> Side -> [Boundary]
