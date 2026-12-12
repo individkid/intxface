@@ -3,7 +3,7 @@
 module Naive where
 
 import Prelude hiding ((++))
-import Data.List (sort, sortBy, foldl', elemIndex, findIndex, find)
+import Data.List (sort, sortBy, foldl', elemIndex, findIndex, find, elemIndex)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Bits (xor, shift, testBit)
 import qualified Numeric.LinearAlgebra as Matrix
@@ -17,7 +17,6 @@ type Space = [[[Region]]] -- assume equal covers
 type Dual = [[[Boundary]]] -- now Boundary is arbitrary
 type Place = [(Boundary,[[Region]])] -- assume one-to-one
 type Plual = [(Region,[[Boundary]])] -- dual of place
-type Trace = [[[[Boundary]]]] -- covers of vertices
 type Part = [(Boundary,Side)]
 class Perm p where
  refinePerm :: p -> [p] -- generate permutations of next order of quality significance
@@ -1133,35 +1132,6 @@ howAbovePlane v (d,w) = let
  planeV = Matrix.fromList (map (\x -> x - planeS) planeT)
  in pointS - ((Matrix.dot planeV pointV) + planeS)
 
-traceFromSpace :: Int -> Space -> Trace
-traceFromSpace n s = let
- bounds :: [Boundary] = map Boundary (indices (length s))
- vertices :: [[Boundary]] = verticesOfBoundaries n bounds
- sides :: [Side] = map Side (indices 2)
- in map (\b -> map (\u -> filter (\v -> traceFromSpaceF (vertexWrtBoundary b v s) u) vertices) sides) bounds
-traceFromSpaceF :: Maybe Side -> Side -> Bool
-traceFromSpaceF Nothing _ = False
-traceFromSpaceF (Just x) y = x == y
-
-spaceFromTrace :: Int -> Trace -> Space
-spaceFromTrace n t = let
- axes :: [Boundary] = map Boundary (indices n)
- power :: Space = placeToSpace (powerSpace axes)
- polies :: [Region] = regionsOfSpace power
- bounds :: [Boundary] = map Boundary (indices (length t))
- vertices :: [[Boundary]] = verticesOfBoundaries n bounds
- regions :: [(Region,[Boundary])] = [(x, y) | x <- polies, y <- vertices]
- space :: Space = spaceFromTraceF power (zip (map Region (indices (length regions))) regions) (zip bounds t)
- dual :: Dual = wellset (spaceToDual space)
- in dualToSpace dual
-spaceFromTraceF :: Space -> [(Region,(Region,[Boundary]))] -> [(Boundary,[[[Boundary]]])] -> Space
-spaceFromTraceF s r b = map (\x -> map (\y -> map fst (filter (\(_,z) -> (spaceFromTraceG s z x) == (Side y)) r)) (indices 2)) b
-spaceFromTraceG :: Space -> (Region,[Boundary]) -> (Boundary,[[[Boundary]]]) -> Side
-spaceFromTraceG s (r,v) (b,w) = spaceFromTraceH s (elemIndex b v) r v w
-spaceFromTraceH :: Space -> (Maybe Int) -> Region -> [Boundary] -> [[[Boundary]]] -> Side
-spaceFromTraceH s (Just x) r _ _ = regionWrtBoundary (Boundary x) r s
-spaceFromTraceH _ Nothing _ v w | (elem v (head w)) = Side 0 | otherwise = Side 1
-
 -- return space with sidednesses determined by given planes
 spaceFromPlanes :: Int -> [Table] -> Space
 spaceFromPlanes n w
@@ -1178,33 +1148,28 @@ spaceFromPlanes n w
   full = map (\(x,y) -> [x,y]) (zip left right)
   in map3 Region full
  | otherwise = let
+  sides :: [Side] = map Side (indices 2)
   origin :: Point = vectorToPoint (Matrix.fromList (take n (repeat 0.0)))
-  index :: Int = pred m
-  space :: Space = spaceFromPlanes n (take index w) -- assume one-to-one between space and planes
-  trace :: Trace = traceFromSpace n space
-  bounds :: [Boundary] = (map Boundary (indices index))
-  bound :: Boundary = Boundary index
-  planes :: [Table] = take index w -- planes corresponding to bounds
-  plane :: Table = last w -- plane corresponding to bound
-  prev :: [[Boundary]] = verticesOfBoundaries n bounds -- vertices not on bound for adding to post
-  postv :: [[Boundary]] = map ([bound] ++) (verticesOfBoundaries (n-1) bounds) -- vertices on bound for adding to pre
-  prep :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) prev -- points corresponding to prev for comparing wrt plane
-  postp :: [Point] = map (\x -> fromMaybe origin (intersectPlanes n (map (\(Boundary y) -> w !! y) x))) postv -- points corresponding to postv for comparing wrt planes
-  pre :: Trace = map (spaceFromPlanesF (zip postv postp)) (zip3 bounds planes trace) -- add vertices on bound to one or the other half in each boundary of trace 
-  post :: Trace = [spaceFromPlanesF (zip prev prep) (bound,plane,[[],[]])] -- put vertices not on bound in one or the other half of new boundary for trace
-  in spaceFromTrace n (pre ++ post) where
+  bounds :: [Boundary] = map Boundary (indices m)
+  verts :: [[Boundary]] = verticesOfBoundaries n bounds
+  power :: Space = placeToSpace (powerSpace (map Boundary (indices n)))
+  polys :: [Region] = regionsOfSpace power
+  pairs :: [(Region,[Boundary])] = concatMap (\x -> map (\y -> (y,x)) polys) verts
+  inter :: [Boundary] -> Point
+  inter v = fromMaybe origin (intersectPlanes n (map (\(Boundary i) -> w !! i) v))
+  filt :: Region -> [Boundary] -> Boundary -> Int -> Side -> Bool
+  filt r v b i s = spaceFromPlanesF power r (elemIndex b v) (inter v) (w !! i) s
+  half :: Region -> [Boundary] -> Side -> [Boundary]
+  half r v s = filter (\b@(Boundary i) -> filt r v b i s) bounds
+  cover :: Region -> [Boundary] -> [[Boundary]]
+  cover r v = map (\s -> half r v s) sides
+  dual :: Dual = wellset (map (\(r,v) -> cover r v) pairs)
+  in dualToSpace dual where
  m = length w
-
-spaceFromPlanesF :: [([Boundary],Point)] -> (Boundary,Table,[[[Boundary]]]) -> [[[Boundary]]]
-spaceFromPlanesF vert (x,y,z) = foldl' (\z (v,w) -> spaceFromPlanesG v w x y z) z vert
-
-spaceFromPlanesG :: [Boundary] -> Point -> Boundary -> Table -> [[[Boundary]]] -> [[[Boundary]]]
-spaceFromPlanesG v p o q b
- | (elem o v) = b
- | otherwise = let
- vset :: [[Boundary]] = [v]
- [left,right] :: [[[Boundary]]] = b
- in if (isAbovePlane p q) then [vset ++ left, right] else [left, vset ++ right]
+spaceFromPlanesF :: Space -> Region -> Maybe Int -> Point -> Table -> Side -> Bool
+spaceFromPlanesF a r (Just i) _ _ s = (regionWrtBoundary (Boundary i) r a) == s
+spaceFromPlanesF _ _ Nothing p t (Side 0) = not (isAbovePlane p t)
+spaceFromPlanesF _ _ Nothing p t (Side 1) = isAbovePlane p t
 
 planesFromSpace :: Int -> Space -> [Table]
 planesFromSpace = undefined

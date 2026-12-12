@@ -198,8 +198,8 @@ putstr_attached t b s = let
 
 putstr_numeric :: IO ()
 putstr_numeric = let
- n = 2
- m = 4
+ n = 3
+ m = 8
  g = mkStdGen 0
  (p,_) = randomPlanes g n m
  -- s = placeToSpace (subSpace (Boundary 0) (spaceToPlace (spaceFromPlanes n p)))
@@ -275,7 +275,6 @@ main = do
  quickCheckResult prop_subspace >>= mainF
  quickCheckResult prop_sectionspace >>= mainF
  quickCheckResult prop_intersect >>= mainF
- -- putstr_numeric
- -- quickCheckResult prop_numeric >>= mainF
+ quickCheckResult prop_numeric >>= mainF
  -- putstr_linear -- anySpace is nontrivial; it calls superSpace; allSpace is even worse; it calls equivSpace
  -- quickCheckResult prop_space >>= mainF
