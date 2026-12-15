@@ -475,11 +475,13 @@ Emerg = { -- topology state
 	"Subsets", -- Int -- [Region] -- in context of space
 }
 Valid = { --
+	"Towrite", -- overwrite given element
 	"Toread", -- request for response
 	"Toresp", -- response to request
-	"Towrite", -- overwrite given element
 	"Toadd", -- additively change
 	"Tosub", -- subtractively change
+	"Toform", -- apply matrix to elements
+	"Torand", -- randomize elements
 }
 Stream = { -- commandline process pipe connector
 	"Fanout", -- write from readable pipe round robin to one of several pipes
@@ -2367,7 +2369,7 @@ Metric = { -- information about pierce point
 	{"act","Action",{},{}},
 	{"fix","Old",{},{3}},
 	{"nor","Old",{},{3}},
-	{"idx","Int",{},{}},
+	{"idx","Int",{},{3}},
 }
 Menu = { -- state to handle user input
 	{"msk","Mask",{},{}}, -- event triggered by user
@@ -2558,17 +2560,21 @@ Augment = {
 	{"dim","Int",{},{}},
 	{"num","Old",{},3},
 }
+Modify = {
+	{"num","Old",{},9},
+}
 Change = { -- topology changes
 	{"cfg","Emerg",{},{}},
 	{"vld","Valid",{},{}},
 	{"idx","Int",{},{}},
 	{"siz","Int",{},{}},
-	{"vec","Augment",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Planes"]=true}},"siz"},
-	{"nst","Nested",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Halfs"]=true,}},"siz"},
-	{"lst","Listed",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Coins"]=true}},"siz"},
-	{"num","Int",{["vld"]={["Toread"]=true,["Toresp"]=true,["Towrite"]=true},["cfg"]={["Subsets"]=true}},"siz"},
-	{"pnt","Number",{["vld"]={["Toread"]=true,["Toresp"]=true},["cfg"]={["Points"]=true}},"siz"},
-	{"fct","Listed",{["vld"]={["Toread"]=true,["Toresp"]=true},["cfg"]={["Facets"]=true}},"siz"},
+	{"vec","Augment",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Planes"]=true}},"siz"},
+	{"nst","Nested",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Halfs"]=true,}},"siz"},
+	{"num","Int",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Subsets"]=true}},"siz"},
+	{"lst","Listed",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Coins"]=true}},"siz"},
+	{"pnt","Number",{["vld"]={["Toresp"]=true},["cfg"]={["Points"]=true}},"siz"},
+	{"fct","Listed",{["vld"]={["Toresp"]=true},["cfg"]={["Facets"]=true}},"siz"},
+	{"mod","Modify",{["vld"]={["Toform"]=true},["cfg"]={["Planes"]=true}},"siz"},
 }
 Argument = { -- commandline argument
 	{"typ","Program",{},""}, -- tag

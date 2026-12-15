@@ -1034,8 +1034,8 @@ randomPoints g n m = let
 randomPlanes :: Random.RandomGen g => g -> Int -> Int -> ([Table],g)
 randomPlanes g n m = let
  a = iterate (randomPlanesF n) (Nothing,g) -- [(Maybe Table, g)]
- b = map (\x -> case x of {(Just a, b) -> Just (a,b); (Nothing,_) -> Nothing}) a -- [Maybe (Table,g)]
- c = take m (filterJust b) -- [(Table,g)]
+ b = map (\x -> case x of (Just a, b) -> Just (a,b); (Nothing,_) -> Nothing) a
+ c = take m (filterJust b)
  in (map fst c, snd (last c))
 
 randomPlanesF :: Random.RandomGen g => Int -> (Maybe Table, g) -> (Maybe Table, g)
@@ -1060,6 +1060,22 @@ solveVectorsG :: Vector -> Vector -> Bool
 solveVectorsG a b = let
  c = Matrix.add a (Matrix.scale (-1.0) b)
  in (Matrix.dot c c) < 0.001
+
+transformPlane :: Int -> [Double] -> Table -> Table
+transformPlane n m t@(Dimension d, v) = let
+ w = Matrix.toList v
+ cord :: Int -> Int -> Double
+ cord i j -- i is which corner; j is coordinate in the corner; d is which coordinate comes from v
+  | j == d = w !! i -- index into v is which corner; coordinate d comes from v
+  | i == j = 1.0 -- coordinate corresponding to corner is 1.0
+  | otherwise = 0.0 -- coordinates not corresponding to corner are 0.0
+ vect :: Int -> [Double] -- one corner of table
+ vect x = map (\y -> cord x y) (indices n)
+ point :: [Double] -> Point -- one corner of table
+ point p = vectorToPoint (Matrix.fromList p)
+ src :: [Point] = map (\x -> point (vect x)) (indices n)
+ dst :: [Point] = map (\x -> (Matrix.matrix n m) Matrix.#> x) src
+ in fromMaybe t (constructPlane n dst)
 
 -- plane is z0, z1, ... zm. equation for plane is z = zm + x*(z0-zm) + y*(z1-zm) + ...
 -- each row is z0-zm z1-zm ... -1 | -zm
@@ -1138,15 +1154,6 @@ spaceFromPlanes n w
  | m == 0 = []
  | n == 0 = replicate m [[Region 0],[]]
  | m <= n = placeToSpace (powerSpace (boundaryHoles m []))
- | n == 1 = let
-  vector = map snd (map planeToVector w)
-  scalar = map (\x -> head (Matrix.toList x)) vector
-  sorted = sortBy compare scalar
-  index = map (\x -> elemIndex' x sorted) scalar
-  left = map (\x -> indices (succ x)) index
-  right = map (\x -> map ((succ x)+) (indices (m-x))) index
-  full = map (\(x,y) -> [x,y]) (zip left right)
-  in map3 Region full
  | otherwise = let
   sides :: [Side] = map Side (indices 2)
   bounds :: [Boundary] = map Boundary (indices m)

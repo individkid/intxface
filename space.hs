@@ -4,6 +4,7 @@ import Naive
 import Face
 import Type
 import System.Environment
+import System.Random
 import Data.IORef
 import Data.Maybe
 import qualified Data.Map as Map
@@ -11,11 +12,11 @@ import qualified Numeric.LinearAlgebra.Data as Matrix
 import qualified GHC.Float as GHC
 
 data State = State
- [Table]
- Space
- [Region]
- [[Boundary]]
- (Map.Map [Boundary] Int)
+ [Table] -- pseudolines
+ Space -- sidednesses
+ [Region] -- polytope
+ [[Boundary]] -- vertices
+ (Map.Map [Boundary] Int) -- backref
 
 main :: IO ()
 main = getArgs >>= mainF
@@ -35,7 +36,6 @@ mainG fdx state = do
  putStrLn val
  mainH fdx state change
 
--- TODO change Plane in State to Table
 mainH :: Int -> State -> Change -> IO ()
 mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
  numeric = scalarToPlane idx a val
@@ -51,17 +51,15 @@ mainH fdx (State a b c d e) (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (
  coins = mainI symbolic subsets d
  backs = mainJ coins e
  in mainG fdx (State numeric symbolic subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B8 val)) = let
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B7 val)) = let
  subsets = intToSubset idx c val
  coins = mainI b subsets d
  backs = mainJ coins e
  in mainG fdx (State a b subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Coins Type.Towrite idx siz) (ChangeA5B7 val)) = let
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Coins Type.Towrite idx siz) (ChangeA5B8 val)) = let
  coins = listedToCoin idx d val
  backs = mainJ coins e
  in mainG fdx (State a b c coins backs)
--- TODO Towrite Points changes Planes as needed
--- TODO Towrite Facets maintain facets in State
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Planes Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Planes Type.Toresp idx siz) (ChangeA5B5 val)) fdx
  mainG fdx state where
@@ -71,11 +69,11 @@ mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Halfs Type.Toread idx s
  mainG fdx state where
  val = halfToNested idx siz b
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toread idx siz) ChangeA5Bs) = do
- writeChange (Change (ChangeA1 Type.Subsets Type.Toresp idx siz) (ChangeA5B8 val)) fdx
+ writeChange (Change (ChangeA1 Type.Subsets Type.Toresp idx siz) (ChangeA5B7 val)) fdx
  mainG fdx state where
  val = subsetToInt idx siz c
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Coins Type.Toread idx siz) ChangeA5Bs) = do
- writeChange (Change (ChangeA1 Type.Coins Type.Toresp idx siz) (ChangeA5B7 val)) fdx
+ writeChange (Change (ChangeA1 Type.Coins Type.Toresp idx siz) (ChangeA5B8 val)) fdx
  mainG fdx state where
  val = coinToListed idx siz d
 mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = do
@@ -86,23 +84,38 @@ mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Facets Type.Toread 0 0)
  writeChange (Change (ChangeA1 Type.Facets Type.Toresp 0 0) (ChangeA5B10 val)) fdx
  mainG fdx state where
  val = map (\x -> Listed (ListedA1 (length x) x)) (mainN b c e)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Emergs Type.Toadd idx 0) ChangeA5Bs) = let
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toadd idx 0) ChangeA5Bs) = let
  corners = mainN b c e
  (boundary,region) = mainL b c d (corners !! idx)
  regions = mainLG b boundary region c
  coins = mainI b regions d
  backs = mainJ coins e
  in mainG fdx (State a b regions coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Emergs Type.Tosub idx 0) ChangeA5Bs) = let
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Tosub idx 0) ChangeA5Bs) = let
  corners = mainN b c e
  (boundary,region) = mainL b c d (corners !! idx)
  regions = mainLH region c
  coins = mainI b regions d
  backs = mainJ coins e
  in mainG fdx (State a b regions coins backs)
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Toform idx siz) (ChangeA5B11 val)) = let
+ numeric = matrixToPlane idx a val
+ symbolic = spaceFromPlanes 3 numeric
+ subsets = mainK symbolic b c
+ coins = mainI symbolic subsets d
+ backs = mainJ coins e
+ in mainG fdx (State numeric symbolic subsets coins backs)
+mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Torand idx siz) ChangeA5Bs) = let
+ numeric = randomToPlane idx a siz
+ symbolic = spaceFromPlanes 3 numeric
+ subsets = mainK symbolic b c
+ coins = mainI symbolic subsets d
+ backs = mainJ coins e
+ in mainG fdx (State numeric symbolic subsets coins backs)
 mainH _ _ _ = return ()
 
 mainI :: Space -> [Region] -> [[Boundary]] -> [[Boundary]]
+-- cumulative, append only
 mainI space regions coins = let
  tofold = map (mainIF space regions) regions
  in foldr (Prelude.++) coins tofold
@@ -119,9 +132,11 @@ mainIG space regions boundaries = let
  in (count /= 0) && (count /= (length regions))
 
 mainJ :: [[Boundary]] -> (Map.Map [Boundary] Int) -> (Map.Map [Boundary] Int)
+-- append or modify, never remove
 mainJ coins backs = foldr (\(x,y) z -> Map.insert y x z) backs (zip [0..] coins)
 
 mainK :: Space -> Space -> [Region] -> [Region]
+-- change regions as little as possible
 mainK symbolic b c = let
  place = spaceToPlace symbolic
  embed = embedSpace c (spaceToPlace b)
@@ -151,10 +166,10 @@ mainM idx siz planes coins = let
 
 mainN :: Space -> [Region] -> (Map.Map [Boundary] Int) -> [[Int]]
 mainN space regions backs = let
- boundaries = boundariesOfSpace space
- pairs = concat (map (\x -> map (\y -> (x,y)) (attachedBoundaries x space)) regions)
- polygons = filter (\(x,y) -> not (elem (oppositeOfRegion [y] x space) regions)) pairs
- triangles = concat (map (mainNG space) (map (mainNF space regions) polygons))
+ boundaries :: [Boundary] = boundariesOfSpace space
+ pairs :: [(Region,Boundary)] = concat (map (\x -> map (\y -> (x,y)) (attachedBoundaries x space)) regions)
+ polygons :: [(Region,Boundary)] = filter (\(x,y) -> not (elem (oppositeOfRegion [y] x space) regions)) pairs
+ triangles :: [[[Boundary]]] = concat (map (mainNG space) (map (mainNF space regions) polygons))
  in map2 (\x -> fromMaybe 0 (Map.lookup x backs)) triangles
 mainNF :: Space -> [Region] -> (Region,Boundary) -> [[Boundary]]
 -- find corners of polygon
@@ -248,4 +263,19 @@ coinToListed idx siz coin = let
  num = length coin; lim = idx + siz
  sub = map (\y -> map (\(Boundary x) -> x) y) (drop num (take lim coin))
  in map (\x -> Listed (ListedA1 (length x) x)) sub
-
+matrixToPlane :: Int -> [Table] -> [Modify] -> [Table]
+matrixToPlane idx planes modifies
+ | lim <= num = take idx planes Prelude.++ rep Prelude.++ drop lim planes
+ | otherwise = undefined where
+ num = length planes; lim = idx + (length modifies)
+ mat :: Modify -> [Double]
+ mat (Modify (ModifyA1 floats)) = map GHC.float2Double floats
+ func :: (Modify,Table) -> Table
+ func (val,cur) = transformPlane 3 (mat val) cur
+ rep = map func (zip modifies (take num (drop idx planes)))
+randomToPlane :: Int -> [Table] -> Int -> [Table]
+randomToPlane idx planes siz
+ | lim <= num = take idx planes Prelude.++ rep Prelude.++ drop lim planes
+ | otherwise = undefined where
+ num = length planes; lim = idx + siz
+ (rep,_) = randomPlanes (mkStdGen 0) 3 siz

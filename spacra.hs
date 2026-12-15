@@ -176,7 +176,7 @@ prop_intersect =
 prop_numeric :: Property
 prop_numeric =
  forAll (Test.QuickCheck.choose (-100000,100000)) $ \a ->
- forAll (Test.QuickCheck.choose(2,3)) $ \n ->
+ forAll (Test.QuickCheck.choose(1,3)) $ \n ->
  forAll (Test.QuickCheck.choose(0,8)) $ \m -> let
  g = mkStdGen a
  (p,_) = randomPlanes g n m
