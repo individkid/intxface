@@ -24,95 +24,105 @@ main = getArgs >>= mainF
 mainF :: [String] -> IO ()
 mainF [a] = do
  idx <- identWrap Type.Spacez a
- mainG (fromJust idx) (State [] [] [] [] Map.empty)
- return ()
+ mainG (mkStdGen 0) (fromJust idx) (State [] [] [] [] Map.empty)
+mainF [a,b] = do
+ idx <- identWrap Type.Spacez a
+ num <- newIORef b >>= hideInt
+ mainG (mkStdGen (fromJust num)) (fromJust idx) (State [] [] [] [] Map.empty)
 
-mainG :: Int -> State -> IO ()
-mainG fdx state = do
+mainG :: RandomGen g => g -> Int -> State -> IO ()
+mainG g fdx state = do
  change <- readChange fdx
  str <- newIORef ""
  showChange change str
  val <- readIORef str
  putStrLn val
- mainH fdx state change
+ mainH g fdx state change
 
-mainH :: Int -> State -> Change -> IO ()
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
+mainH :: RandomGen g => g -> Int -> State -> Change -> IO ()
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
  numeric = scalarToPlane idx a val
  symbolic = spaceFromPlanes 3 numeric
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (ChangeA5B6 val)) = let
+ in mainG g fdx (State numeric symbolic subsets coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (ChangeA5B6 val)) = let
  symbolic = nestedToHalf idx b val
  numeric = planesFromSpace 3 symbolic
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B7 val)) = let
+ in mainG g fdx (State numeric symbolic subsets coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B7 val)) = let
  subsets = intToSubset idx c val
  coins = mainI b subsets d
  backs = mainJ coins e
- in mainG fdx (State a b subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Coins Type.Towrite idx siz) (ChangeA5B8 val)) = let
+ in mainG g fdx (State a b subsets coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Coins Type.Towrite idx siz) (ChangeA5B8 val)) = let
  coins = listedToCoin idx d val
  backs = mainJ coins e
- in mainG fdx (State a b c coins backs)
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Planes Type.Toread idx siz) ChangeA5Bs) = do
+ in mainG g fdx (State a b c coins backs)
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Planes Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Planes Type.Toresp idx siz) (ChangeA5B5 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = planeToAugment idx siz a
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Halfs Type.Toread idx siz) ChangeA5Bs) = do
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Halfs Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Halfs Type.Toresp idx siz) (ChangeA5B6 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = halfToNested idx siz b
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toread idx siz) ChangeA5Bs) = do
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Subsets Type.Toresp idx siz) (ChangeA5B7 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = subsetToInt idx siz c
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Coins Type.Toread idx siz) ChangeA5Bs) = do
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Coins Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Coins Type.Toresp idx siz) (ChangeA5B8 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = coinToListed idx siz d
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = do
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Points Type.Toresp idx siz) (ChangeA5B9 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = mainM idx siz a d
-mainH fdx state@(State a b c d e) (Change (ChangeA1 Type.Facets Type.Toread 0 0) ChangeA5Bs) = do
+mainH g fdx state@(State a b c d e) (Change (ChangeA1 Type.Facets Type.Toread 0 0) ChangeA5Bs) = do
  writeChange (Change (ChangeA1 Type.Facets Type.Toresp 0 0) (ChangeA5B10 val)) fdx
- mainG fdx state where
+ mainG g fdx state where
  val = map (\x -> Listed (ListedA1 (length x) x)) (mainN b c e)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toadd idx 0) ChangeA5Bs) = let
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Toadd idx 0) ChangeA5Bs) = let
  corners = mainN b c e
  (boundary,region) = mainL b c d (corners !! idx)
  regions = mainLG b boundary region c
  coins = mainI b regions d
  backs = mainJ coins e
- in mainG fdx (State a b regions coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Tosub idx 0) ChangeA5Bs) = let
+ in mainG g fdx (State a b regions coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Tosub idx 0) ChangeA5Bs) = let
  corners = mainN b c e
  (boundary,region) = mainL b c d (corners !! idx)
  regions = mainLH region c
  coins = mainI b regions d
  backs = mainJ coins e
- in mainG fdx (State a b regions coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Toform idx siz) (ChangeA5B11 val)) = let
+ in mainG g fdx (State a b regions coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Toform idx siz) (ChangeA5B11 val)) = let
  numeric = matrixToPlane idx a val
  symbolic = spaceFromPlanes 3 numeric
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
-mainH fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Torand idx siz) ChangeA5Bs) = let
- numeric = randomToPlane idx a siz
+ in mainG g fdx (State numeric symbolic subsets coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Planes Type.Torand idx siz) ChangeA5Bs) = let
+ (numeric,h) = randomToPlane g idx a siz
  symbolic = spaceFromPlanes 3 numeric
  subsets = mainK symbolic b c
  coins = mainI symbolic subsets d
  backs = mainJ coins e
- in mainG fdx (State numeric symbolic subsets coins backs)
-mainH _ _ _ = return ()
+ in mainG h fdx (State numeric symbolic subsets coins backs)
+mainH g fdx (State a b c d e) (Change (ChangeA1 Type.Subsets Type.Torand idx siz) (ChangeA5Bs)) = let
+ (insets,h) = percentToSubset g not siz b
+ (outsets,i) = percentToSubset h id idx b
+ subsets = concat [insets,outsets]
+ coins = mainI b subsets d
+ backs = mainJ coins e
+ in mainG i fdx (State a b subsets coins backs)
+mainH _ _ _ _ = return ()
 
 mainI :: Space -> [Region] -> [[Boundary]] -> [[Boundary]]
 -- cumulative, append only
@@ -273,9 +283,19 @@ matrixToPlane idx planes modifies
  func :: (Modify,Table) -> Table
  func (val,cur) = transformPlane 3 (mat val) cur
  rep = map func (zip modifies (take num (drop idx planes)))
-randomToPlane :: Int -> [Table] -> Int -> [Table]
-randomToPlane idx planes siz
- | lim <= num = take idx planes Prelude.++ rep Prelude.++ drop lim planes
+randomToPlane :: RandomGen g => g -> Int -> [Table] -> Int -> ([Table],g)
+randomToPlane g idx planes siz
+ | lim <= num = (take idx planes Prelude.++ rep Prelude.++ drop lim planes, h)
  | otherwise = undefined where
  num = length planes; lim = idx + siz
- (rep,_) = randomPlanes (mkStdGen 0) 3 siz
+ (rep,h) = randomPlanes g 3 siz
+percentToSubset :: RandomGen g => g -> (Bool -> Bool) -> Int -> Space -> ([Region],g)
+percentToSubset g f per space = let
+ bounds = boundariesOfSpace space
+ regions = regionsOfSpace space
+ onside = filter (\x -> f (oppositeOfRegionExists bounds x space)) regions
+ onper :: Double = (fromIntegral per) / 100.0
+ func :: RandomGen g => g -> (Bool,g)
+ func g = let (a,h) = randomR (1.0,99.0) g in (a>onper,h)
+ (onbool,h) = catalyze func g (length onside)
+ in (map snd (filter fst (zip onbool onside)), h)
