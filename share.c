@@ -175,13 +175,16 @@ void shareError(int len, const char *str)
 }
 int identUnion(enum Tag tag)
 {
-	switch (tag) {default: {fprintf(stderr,"invalid tag!"); exit(-1);}
+	switch (tag) {default: break;
 	case (Persistz): return TYPEPersist;
 	case (Eventz): return TYPEEvent;
 	case (Centerz): return TYPECenter;
 	case (Changez): return TYPEChange;
 	// TODO video little language
+	case (Valvez): return TYPEValve;
+	case (Strz): return TYPEStr;
 	}
+	return -1;
 }
 int sharePeek(const char *str, int *len)
 {
@@ -240,6 +243,8 @@ void shareWrap(struct Wrap *ptr)
 	case (Combine): { // evaluate expression and write to other
 		void *dat = 0; int typ = datxEval(&dat,ptr->exp,ptr->dst[0]->out);
 		shareLoop(datxPut(0,dat),ptr->dst[0]->idx,TYPEDat,ptr->dst[0]->out); free(dat);
+		if (note != 0) {void *dat0 = 0; datxStr(&dat0,""); void *dat1 = 0; datxStr(&dat1,ptr->str);
+		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
 		break;}
 	case (Buffer): { // read from pipe and set variable
 		note = 0; loopType(ptr->inp,ptr->idx,datxClr(0));
@@ -291,7 +296,7 @@ int main(int argc, char **argv)
 	struct sigaction act;
 	act.sa_handler = shareExit;
 	if (sigaction(SIGCHLD,&act,0) < 0) ERROR();
-	noteFunc(shareNote); shareArgv(&argc,argv);
+	noteFunc(shareNote); datxSingle(); shareArgv(&argc,argv);
 	shareParse(argc,argv,shareSyntax,shareNone,shareArgs); // initialize args
 	wrap = malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
 	wrap[args].idx = openPipe(); wrap[args].out = TYPEStr;
