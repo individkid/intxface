@@ -3,7 +3,7 @@
 .DELETE_ON_ERROR:
 
 UNAME = $(shell uname)
-all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsan.log planra.log planer.log spacra.log spacer.log hole line space share
+all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsan.log planra.log planer.log spacra.log spacer.log sharer.log hole line space share
 
 ifeq ($(UNAME),Linux)
 LIBRARIES = -llua -lportaudio -lglfw -lvulkan
@@ -54,7 +54,7 @@ spacra.log:
 spacer.log:
 	./spacerLua > spacer.log
 sharer.log:
-	./sharerLua > sharer.log
+	/bin/sh -e ./sharer.sh > sharer.log
 
 %: %C
 	ln -f $< $@

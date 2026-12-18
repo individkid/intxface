@@ -30,6 +30,7 @@ int *refs = 0; // per value list length
 int vals = 0; // number of values in expressions
 int wake = 0; // first to process before waiting for readable pipe
 int vlds = 0;
+int nxts = 0;
 void *peek = 0;
 const char *err1 = "ERROR: argument after Combine should be Fanout or Buffer\n";
 const char *err2 = "ERROR: argument after Execute should be Fanout or Buffer\n";
@@ -148,18 +149,18 @@ void shareBack(int sub, const char *str)
 	case (Buffer): break;
 	case (Execute): break;
 	default: ERROR();}
-	freeValve(&arg);
+	freeValve(&arg); nxts++;
 }
 void shareNone(int typ, const char *str)
 {
-	printf("shareNone %d %s\n",typ,str);
+	// printf("shareNone %d %s\n",typ,str);
 }
 void shareConst(int typ, const char *str)
 { // note argument constants cannot be Valve
-	if (vlds+1 == args || !wrap[vlds+1].vld) {
+	if (nxts == args || !wrap[nxts].vld) {
 	fprintf(stderr,"%s",err3);
 	exit(-1);} else {
-	int len = 0; hideType(str,&len,typ,wrap[vlds+1].idx);}
+	int len = 0; hideType(str,&len,typ,wrap[nxts].idx);}
 }
 void shareSyntax(int len, const char *str)
 {
@@ -203,13 +204,13 @@ void shareParse(int argc, char **argv, hktype err, hktype arg, hktype stg)
 		int len = 0; int typ = sharePeek(argv[i],&len);
 		if (typ < 0) err(len,argv[i]);
 		else if (typ != TYPEValve) arg(typ,argv[i]);
-		else stg(sub,argv[i]); sub += 1;}
+		else {stg(sub,argv[i]); sub += 1;}}
 }
 void shareCallback(void *key)
 {
 	void *dat = 0; int ref = 0; int typ = 0;
-	if (*datxChrz(0,key) != 'R') return;
-	typ = datxFind(&dat,datxChrz(0,key));
+	if (*datxChrz(0,key) != 'V') return;
+	typ = datxFinds(&dat,"R",datxChrz(1,key));
 	if (dat == 0) return;
 	if (typ != TYPEInt) ERROR();
 	ref = *datxIntz(0,dat); free(dat);
@@ -301,13 +302,13 @@ int main(int argc, char **argv)
 	wrap = malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
 	wrap[args].idx = openPipe(); wrap[args].out = TYPEStr;
 	*userIdent(wrap[args].idx) = (void*)(intptr_t)args;
-	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","",dat0,TYPEInt); free(dat0);
+	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
 	shareParse(argc,argv,shareError,shareNone,shareVals); // map strings to subscripts; open filters
 	back = malloc(vals*sizeof(int*)); refs = malloc(vals*sizeof(int));
 	for (int i = 0; i < vals; i++) {back[i] = 0; refs[i] = 0;}
-	shareParse(argc,argv,shareError,shareConst,shareRefs); // count back list sizes; open pipes
+	shareParse(argc,argv,shareError,shareNone,shareRefs); // count back list sizes; open pipes
 	for (int i = 0; i < vals; i++) {back[i] = malloc(refs[i]*sizeof(int)); refs[i] = 0;}
-	shareParse(argc,argv,shareError,shareNone,shareBack); // fill in back lists
+	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
 	datxPrefix("V"); datxChanged(shareCallback);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	while (1) {int sub = 0; int idx = 0;
