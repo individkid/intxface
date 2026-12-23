@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <signal.h>
 #include <sys/wait.h>
+#include <ctype.h>
 
 int note = 0;
 struct Wrap {
@@ -69,7 +70,7 @@ void shareVals(int sub, const char *str)
 	struct Valve arg = {0}; int len = 0; hideValve(&arg,str,&len);
 	switch (arg.tag) {
 	case (Fanout): { // allocate links; map name; set type; take name
-		ptr->siz = arg.siz; ptr->dst = malloc(arg.siz*sizeof(struct Wrap *));
+		ptr->siz = arg.siz; ptr->dst = (struct Wrap**)malloc(arg.siz*sizeof(struct Wrap *));
 		void *dat = 0; datxInt(&dat,sub); datxInserts("P",arg.str,dat,TYPEInt); free(dat);
 		ptr->vld |= 1; ptr->inp = identType(arg.typ);
 		ptr->str = arg.str; arg.str = 0;
@@ -80,7 +81,7 @@ void shareVals(int sub, const char *str)
 		void *dat = 0; int typ = datxFinds(&dat,"R",arg.dep[i]); if (typ < 0) {
 		datxInt(dat,vals++); datxInserts("R",arg.dep[i],dat,TYPEInt);}
 		else if (typ != TYPEInt) ERROR(); free(dat);}
-		ptr->siz = 1; ptr->dst = malloc(sizeof(struct Wrap *));
+		ptr->siz = 1; ptr->dst = (struct Wrap **)malloc(sizeof(struct Wrap *));
 		ptr->exp = arg.exp; arg.exp = 0;
 		break;}
 	case (Buffer): { // map name; set type; take name
@@ -267,10 +268,32 @@ void shareAppend(char **buf, char **nxt, int *lim, int *tot, int siz)
 	int ofs = *nxt-*buf;
 	while (ofs+len > *lim) {
 	if (*lim == 0) *lim = 1; else *lim *= 2;
-	*buf = realloc(*buf,*lim); *nxt = *buf + ofs;}
+	*buf = (char*)realloc(*buf,(*lim)*sizeof(char)); *nxt = *buf + ofs;}
 	strcpy(*nxt,str); *nxt += len; *tot += 1;}}
 }
-void shareArgv(int *argc, char **argv)
+void shareStdin(int *argc, char ***argv)
+{
+	int inpc = 0;
+	char **inpv = 0;
+	if (!isatty(STDIN_FILENO)) {
+	char chr; int val; int dep = 0; int len = 0;
+	while (1) {
+	char chr; int val = read(STDIN_FILENO,&chr,1);
+	if (val == 1 && (dep > 0 || !isspace(chr))) {
+	if (len == 0) inpv = (char**)realloc(inpv,(inpc+=1)*sizeof(char*));
+	inpv[inpc-1] = (char*)realloc(inpv[inpc-1],(len+=1)*sizeof(char));
+	inpv[inpc-1][len-1] = chr;}
+	else if (val == 1 && len > 0) {
+	inpv[inpc-1][len] = 0; len = 0;}
+	if (val == 1 && chr == '(') dep += 1;
+	if (val == 1 && dep > 0 && chr == ')') dep -= 1;
+	if (val != 1) break;}}
+	char **temp = (char**)malloc((*argc+inpc)*sizeof(char*));
+	for (int i = 0; i < *argc; i++) temp[i] = (*argv)[i];
+	for (int i = 0; i < inpc; i++) temp[*argc+i];
+	*argv = temp; *argc += inpc;
+}
+void shareArgv(int *argc, char ***argv)
 {
 	int chunks = 0;
 	int *sizes = 0; // given strings per chunk
@@ -278,18 +301,18 @@ void shareArgv(int *argc, char **argv)
 	char *space = 0; // usable portion of buffer
 	int limit = 0; // total size of buffer
 	int total = 0; // number of strings in buffer
-	char *save = argv[0];
-	for (int i = 1; i < *argc; i++) if (strcmp(argv[i],"--") == 0) chunks += 1; chunks += 1;
-	sizes = malloc(chunks*sizeof(int)); memset(sizes,0,chunks*sizeof(int)); chunks = 0;
-	for (int i = 1; i < *argc; i++) if (strcmp(argv[i],"--") == 0) chunks += 1; else sizes[chunks] += 1;
+	char *save = (*argv)[0];
+	for (int i = 1; i < *argc; i++) if (strcmp((*argv)[i],"--") == 0) chunks += 1; chunks += 1;
+	sizes = (int*)malloc(chunks*sizeof(int)); memset(sizes,0,chunks*sizeof(int)); chunks = 0;
+	for (int i = 1; i < *argc; i++) if (strcmp((*argv)[i],"--") == 0) chunks += 1; else sizes[chunks] += 1;
 	chunks = 0; nestInit(sizes[chunks]); sizes[chunks] = 0;
-	for (int i = 1; i < *argc; i++) if (strcmp(argv[i],"--") == 0) {
+	for (int i = 1; i < *argc; i++) if (strcmp((*argv)[i],"--") == 0) {
 	shareAppend(&buffer,&space,&limit,&total,sizes[chunks]); chunks += 1; nestInit(sizes[chunks]); sizes[chunks] = 0;} else {
-	nestElem(sizes[chunks],argv[i]); sizes[chunks] += 1;}
+	nestElem(sizes[chunks],(*argv)[i]); sizes[chunks] += 1;}
 	shareAppend(&buffer,&space,&limit,&total,sizes[chunks]); chunks += 1;
-	buffer = realloc(buffer,space-buffer); *argc = total + 1;
-	*argv = malloc(*argc*sizeof(char*)); argv[0] = save; space = buffer;
-	for (int i = 1; i < *argc; i++) {argv[i] = space; space += strlen(space)+1;}
+	buffer = (char*)realloc(buffer,(space-buffer)*sizeof(char)); *argc = total + 1;
+	*argv = (char **)malloc(*argc*sizeof(char*)); (*argv)[0] = save; space = buffer;
+	for (int i = 1; i < *argc; i++) {(*argv)[i] = space; space += strlen(space)+1;}
 }
 
 int main(int argc, char **argv)
@@ -297,17 +320,17 @@ int main(int argc, char **argv)
 	struct sigaction act;
 	act.sa_handler = shareExit;
 	if (sigaction(SIGCHLD,&act,0) < 0) ERROR();
-	noteFunc(shareNote); datxSingle(); shareArgv(&argc,argv);
+	noteFunc(shareNote); datxSingle(); shareStdin(&argc,&argv); shareArgv(&argc,&argv);
 	shareParse(argc,argv,shareSyntax,shareNone,shareArgs); // initialize args
-	wrap = malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
+	wrap = (struct Wrap*)malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
 	wrap[args].idx = openPipe(); wrap[args].out = TYPEStr;
 	*userIdent(wrap[args].idx) = (void*)(intptr_t)args;
 	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
 	shareParse(argc,argv,shareError,shareNone,shareVals); // map strings to subscripts; open filters
-	back = malloc(vals*sizeof(int*)); refs = malloc(vals*sizeof(int));
+	back = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
 	for (int i = 0; i < vals; i++) {back[i] = 0; refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareNone,shareRefs); // count back list sizes; open pipes
-	for (int i = 0; i < vals; i++) {back[i] = malloc(refs[i]*sizeof(int)); refs[i] = 0;}
+	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
 	datxPrefix("V"); datxChanged(shareCallback);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
