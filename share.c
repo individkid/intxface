@@ -290,7 +290,7 @@ void shareStdin(int *argc, char ***argv)
 	if (val != 1) break;}}
 	char **temp = (char**)malloc((*argc+inpc)*sizeof(char*));
 	for (int i = 0; i < *argc; i++) temp[i] = (*argv)[i];
-	for (int i = 0; i < inpc; i++) temp[*argc+i];
+	for (int i = 0; i < inpc; i++) temp[*argc+i] = inpv[i];
 	*argv = temp; *argc += inpc;
 }
 void shareArgv(int *argc, char ***argv)
