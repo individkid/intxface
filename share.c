@@ -283,7 +283,7 @@ void shareStdin(int *argc, char ***argv)
 	if (len == 0) inpv = (char**)realloc(inpv,(inpc+=1)*sizeof(char*));
 	inpv[inpc-1] = (char*)realloc(inpv[inpc-1],(len+=1)*sizeof(char));
 	inpv[inpc-1][len-1] = chr;}
-	else if (val == 1 && len > 0) {
+	else if (len > 0) {
 	inpv[inpc-1][len] = 0; len = 0;}
 	if (val == 1 && chr == '(') dep += 1;
 	if (val == 1 && dep > 0 && chr == ')') dep -= 1;
