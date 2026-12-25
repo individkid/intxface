@@ -25,6 +25,7 @@ struct Wrap {
 	struct Express *exp; // for tag==Combine
 	char *str; // for tag==Buffer
 } *wrap = 0; // per argv that is a Valve
+char *buffer = 0; // reallocatable packed of nestRepl
 int args = 0;
 int **back = 0; // per value lists to add to wake
 int *refs = 0; // per value list length
@@ -297,7 +298,6 @@ void shareArgv(int *argc, char ***argv)
 {
 	int chunks = 0;
 	int *sizes = 0; // given strings per chunk
-	char *buffer = 0; // reallocatable packed of nestRepl
 	char *space = 0; // usable portion of buffer
 	int limit = 0; // total size of buffer
 	int total = 0; // number of strings in buffer
@@ -309,11 +309,12 @@ void shareArgv(int *argc, char ***argv)
 	for (int i = 1; i < *argc; i++) if (strcmp((*argv)[i],"--") == 0) {
 	shareAppend(&buffer,&space,&limit,&total,sizes[chunks]); chunks += 1; nestInit(sizes[chunks]); sizes[chunks] = 0;} else {
 	nestElem(sizes[chunks],(*argv)[i]); sizes[chunks] += 1;}
+	for (int i = 1; i < *argc; i++) free((*argv)[i]); free(*argv);
 	shareAppend(&buffer,&space,&limit,&total,sizes[chunks]); chunks += 1;
 	buffer = (char*)realloc(buffer,(space-buffer)*sizeof(char)); *argc = total + 1;
-	char **temp = (char **)malloc(*argc*sizeof(char*)); (*argv)[0] = save; space = buffer;
+	char **temp = (char **)malloc(*argc*sizeof(char*)); temp[0] = save; space = buffer;
 	for (int i = 1; i < *argc; i++) {temp[i] = space; space += strlen(space)+1;}
-	free(*argv); *argv = temp; free(sizes);
+	*argv = temp; free(sizes);
 }
 
 int main(int argc, char **argv)
@@ -334,19 +335,18 @@ int main(int argc, char **argv)
 	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
 	datxPrefix("V"); datxChanged(shareCallback);
-	for (int i = 0; i < vals; i++) free(back[i]); free(refs); free(back);
-	// TODO use arena to free argv
+	for (int i = 0; i < vals; i++) free(back[i]); free(refs); free(back); free(argv); free(buffer);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	while (1) {int sub = 0; int idx = 0;
 	if (wake < args) { // walk through linked list
 	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args;}
 	else {idx = waitRead(0,-1); // wait for pipe readable
 	if (idx == wrap[args].idx) { // special case for standard output
-	char *str = 0; readStr(&str,wrap[args].idx); printf("%s\n",str); break;}
+	char *str = 0; readStr(&str,wrap[args].idx); printf("%s\n",str); free(str); break;}
 	sub = (int)(intptr_t)*userIdent(idx);}
 	// process from linked list or from readable pipe
 	shareWrap(&wrap[sub]);}
-	for (int i = 0; i < args+1; i++) free(wrap[i].str); free(wrap);
+	for (int i = 0; i < args+1; i++) {free(wrap[i].str); free(wrap[i].dst);} free(wrap);
 	datxNon();
 	return 0;
 }

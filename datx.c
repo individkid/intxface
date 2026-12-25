@@ -58,6 +58,7 @@ void datxNon()
 	free(*datxDat0); free(*datxDat1); free(*datxDat2); free(*datxDat3);
 	free(datxDat0); free(datxDat1); free(datxDat2); free(datxDat3);
 	datxDat0 = datxDat1 = datxDat2 = datxDat3 = 0;
+	free(prefix); prefix = 0;
 }
 void datxSingle()
 {
@@ -228,15 +229,15 @@ void datxInsert(const void *key, const void *val, int typ)
 int datxFinds(void **val, const char *pre, const char *str)
 {
 	void *key = 0; void *sav = 0; int typ = 0; assignDat(&sav,prefix);
-	datxStr(&prefix,pre); datxStr(&key,str); typ = datxFind(val,key);
-	assignDat(&prefix,sav); free(sav);
+	free(prefix); datxStr(&prefix,pre); datxStr(&key,str); typ = datxFind(val,key);
+	assignDat(&prefix,sav); free(sav); free(key);
 	return typ;
 }
 void datxInserts(const char *pre, const char *str, void *val, int typ)
 {
 	void *key = 0; void *sav = 0; assignDat(&sav,prefix);
-	datxStr(&prefix,pre); datxStr(&key,str); datxInsert(key,val,typ);
-	assignDat(&prefix,sav); free(sav);
+	free(prefix); datxStr(&prefix,pre); datxStr(&key,str); datxInsert(key,val,typ);
+	assignDat(&prefix,sav); free(sav); free(key);
 }
 void datxPush(const void *dat, int typ)
 {
