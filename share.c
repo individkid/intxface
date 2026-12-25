@@ -334,8 +334,7 @@ int main(int argc, char **argv)
 	shareParse(argc,argv,shareError,shareNone,shareRefs); // count back list sizes; open pipes
 	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
-	datxPrefix("V"); datxChanged(shareCallback);
-	for (int i = 0; i < vals; i++) free(back[i]); free(refs); free(back); free(argv); free(buffer);
+	datxPrefix("V"); datxChanged(shareCallback); free(argv);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	while (1) {int sub = 0; int idx = 0;
 	if (wake < args) { // walk through linked list
@@ -346,7 +345,5 @@ int main(int argc, char **argv)
 	sub = (int)(intptr_t)*userIdent(idx);}
 	// process from linked list or from readable pipe
 	shareWrap(&wrap[sub]);}
-	for (int i = 0; i < args+1; i++) {free(wrap[i].str); free(wrap[i].dst);} free(wrap);
-	datxNon();
 	return 0;
 }

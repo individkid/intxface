@@ -51,15 +51,6 @@ int regsiz = 0;
 struct Irrex *irrexp = 0;
 int irrsiz = 0;
 
-void datxNon()
-{
-	freeIdent(datxIdx0); freeIdent(datxIdx1); freeIdent(datxIdx2); freeIdent(datxIdx3);
-	if (!datxDat0 || !datxDat1 || !datxDat2 || !datxDat3) ERROR();
-	free(*datxDat0); free(*datxDat1); free(*datxDat2); free(*datxDat3);
-	free(datxDat0); free(datxDat1); free(datxDat2); free(datxDat3);
-	datxDat0 = datxDat1 = datxDat2 = datxDat3 = 0;
-	free(prefix); prefix = 0;
-}
 void datxSingle()
 {
 	if (datxDat0 && datxDat1 && datxDat2 && datxDat3) return;

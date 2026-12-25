@@ -5,7 +5,6 @@ typedef void (*setfp)(int val, int cfg);
 typedef int (*rawfp)(int val, int cfg);
 typedef const char *(*getfp)();
 typedef void (*putfp)(const char *);
-void datxNon();
 int datxClr(int sub);
 void datxGet(int sub, void **dst);
 int datxPut(int sub, const void *src);

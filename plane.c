@@ -2395,11 +2395,6 @@ int planeLoop()
 }
 void planeDone()
 {
-    // TODO free local and such allocated in centerSwap
-    for (int i = 0; i < sizeMch; i++) free(reboot[i]); free(reboot);
-    for (int i = 0; i < sizeMch; i++) free(recent[i]); free(recent);
-    free(resize);
     clearSmart();
     doneSmart();
-    datxNon();
 }
