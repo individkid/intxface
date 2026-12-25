@@ -1050,7 +1050,8 @@ function showWtypeC(list)
 		if (not (Structz[v] == nil)) then
 			result = result..showIndent(2)..showTypeCF(v).." tmp = {0};\n"
 			result = result..showIndent(2).."if (!hide"..v.."(&tmp,str,len)) callNote(__FILE__,__LINE__,idx);\n"
-			result = result..showIndent(2).."else write"..v.."(&tmp,idx);\n"
+			result = result..showIndent(2).."else {write"..v.."(&tmp,idx);\n"
+			result = result..showIndent(2).."free"..v.."(&tmp);}\n"
 		elseif (not (Enumz[v] == nil)) then
 			result = result..showIndent(2)..showTypeCF(v).." tmp = 0;\n"
 			result = result..showIndent(2).."if (!hide"..v.."(&tmp,str,len)) callNote(__FILE__,__LINE__,idx);\n"
@@ -1058,7 +1059,8 @@ function showWtypeC(list)
 		elseif (v == "Dat") or (v == "Str") then
 			result = result..showIndent(2)..showTypeCF(v).." tmp = 0;\n"
 			result = result..showIndent(2).."if (!hide"..v.."(&tmp,str,len)) callNote(__FILE__,__LINE__,idx);\n"
-			result = result..showIndent(2).."else write"..v.."(tmp,idx);\n"
+			result = result..showIndent(2).."else {write"..v.."(tmp,idx);\n"
+			result = result..showIndent(2).."free(tmp);}\n"
 		else
 			result = result..showIndent(2)..showTypeCF(v).." tmp = 0;\n"
 			result = result..showIndent(2).."if (!hide"..v.."(&tmp,str,len)) callNote(__FILE__,__LINE__,idx);\n"
@@ -1083,6 +1085,7 @@ function showLtypeC(list)
 			result = result..showIndent(2)..showTypeCF(v).." tmp = {0};\n"
 			result = result..showIndent(2).."read"..v.."(&tmp,one);\n"
 			result = result..showIndent(2).."write"..v.."(&tmp,oth);\n"
+			result = result..showIndent(2).."free"..v.."(&tmp);\n"
 		elseif (not (Enumz[v] == nil)) then
 			result = result..showIndent(2)..showTypeCF(v).." tmp = readInt(one);\n"
 			result = result..showIndent(2).."writeInt(tmp,oth);\n"
@@ -1090,6 +1093,7 @@ function showLtypeC(list)
 			result = result..showIndent(2)..showTypeCF(v).." tmp = 0;\n"
 			result = result..showIndent(2).."read"..v.."(&tmp,one);\n"
 			result = result..showIndent(2).."write"..v.."(tmp,oth);\n"
+			result = result..showIndent(2).."free(tmp);\n"
 		else
 			result = result..showIndent(2)..showTypeCF(v).." tmp = read"..v.."(one);\n"
 			result = result..showIndent(2).."write"..v.."(tmp,oth);\n"

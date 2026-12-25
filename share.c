@@ -280,8 +280,8 @@ void shareStdin(int *argc, char ***argv)
 	while (1) {
 	char chr; int val = read(STDIN_FILENO,&chr,1);
 	if (val == 1 && (dep > 0 || !isspace(chr))) {
-	if (len == 0) inpv = (char**)realloc(inpv,(inpc+=1)*sizeof(char*));
-	inpv[inpc-1] = (char*)realloc(inpv[inpc-1],(len+=1)*sizeof(char));
+	if (len == 0) {inpv = (char**)realloc(inpv,(inpc+=1)*sizeof(char*)); inpv[inpc-1] = 0;}
+	inpv[inpc-1] = (char*)realloc(inpv[inpc-1],((len+=1)+1)*sizeof(char));
 	inpv[inpc-1][len-1] = chr;}
 	else if (len > 0) {
 	inpv[inpc-1][len] = 0; len = 0;}
@@ -291,7 +291,7 @@ void shareStdin(int *argc, char ***argv)
 	char **temp = (char**)malloc((*argc+inpc)*sizeof(char*));
 	for (int i = 0; i < *argc; i++) temp[i] = (*argv)[i];
 	for (int i = 0; i < inpc; i++) temp[*argc+i] = inpv[i];
-	*argv = temp; *argc += inpc;
+	*argv = temp; *argc += inpc; free(inpv);
 }
 void shareArgv(int *argc, char ***argv)
 {
@@ -311,8 +311,9 @@ void shareArgv(int *argc, char ***argv)
 	nestElem(sizes[chunks],(*argv)[i]); sizes[chunks] += 1;}
 	shareAppend(&buffer,&space,&limit,&total,sizes[chunks]); chunks += 1;
 	buffer = (char*)realloc(buffer,(space-buffer)*sizeof(char)); *argc = total + 1;
-	*argv = (char **)malloc(*argc*sizeof(char*)); (*argv)[0] = save; space = buffer;
-	for (int i = 1; i < *argc; i++) {(*argv)[i] = space; space += strlen(space)+1;}
+	char **temp = (char **)malloc(*argc*sizeof(char*)); (*argv)[0] = save; space = buffer;
+	for (int i = 1; i < *argc; i++) {temp[i] = space; space += strlen(space)+1;}
+	free(*argv); *argv = temp; free(sizes);
 }
 
 int main(int argc, char **argv)
@@ -333,6 +334,8 @@ int main(int argc, char **argv)
 	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
 	datxPrefix("V"); datxChanged(shareCallback);
+	for (int i = 0; i < vals; i++) free(back[i]); free(refs); free(back);
+	// TODO use arena to free argv
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	while (1) {int sub = 0; int idx = 0;
 	if (wake < args) { // walk through linked list
@@ -343,5 +346,7 @@ int main(int argc, char **argv)
 	sub = (int)(intptr_t)*userIdent(idx);}
 	// process from linked list or from readable pipe
 	shareWrap(&wrap[sub]);}
+	for (int i = 0; i < args+1; i++) free(wrap[i].str); free(wrap);
+	datxNon();
 	return 0;
 }
