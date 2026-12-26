@@ -23,7 +23,7 @@ struct Wrap {
 	int inp; // type to read from here
 	int out; // type to write to here
 	struct Express *exp; // for tag==Combine
-	char *str; // for tag==Buffer
+	char *str; // for tag==Fanout,Combine,Buffer
 } *wrap = 0; // per argv that is a Valve
 char *buffer = 0; // reallocatable packed of nestRepl
 int args = 0;
@@ -84,6 +84,7 @@ void shareVals(int sub, const char *str)
 		else if (typ != TYPEInt) ERROR(); free(dat);}
 		ptr->siz = 1; ptr->dst = (struct Wrap **)malloc(sizeof(struct Wrap *));
 		ptr->exp = arg.exp; arg.exp = 0;
+		ptr->str = arg.str; arg.str = 0;
 		break;}
 	case (Buffer): { // map name; set type; take name
 		void *dat = 0; datxInt(&dat,sub); datxInserts("P",arg.str,dat,TYPEInt); free(dat);
@@ -107,8 +108,8 @@ void shareRefs(int sub, const char *str)
 	switch (arg.tag) {
 	case (Fanout): { // open pipe; register wake; lookup links
 		if (ptr->vld != 1 && ptr->vld != 7) {ERROR();} else if (ptr->vld == 1) {
-		ptr->vld |= 6; ptr->idx = openPipe(); ptr->out = identType(arg.typ);}
-		*userIdent(ptr->idx) = (void*)(intptr_t)sub;
+		ptr->vld |= 6; ptr->idx = openPipe(); ptr->out = identType(arg.typ);
+		*userIdent(ptr->idx) = (void*)(intptr_t)sub;}
 		for (int i = 0; i < ptr->siz; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"P",arg.dst[i]);
 		if (typ != TYPEInt) ERROR();
@@ -239,21 +240,21 @@ void shareWrap(struct Wrap *ptr)
 	switch (ptr->tag) {
 	case (Fanout): { // read from pipe and write to others
 		note = 0; shareLoop(ptr->idx,ptr->dst[ptr->sub]->idx,ptr->inp,ptr->dst[ptr->sub]->out);
-		if (note == 0) {if (++ptr->sub == ptr->siz) ptr->sub = 0;} else {
-		void *dat0 = 0; datxStr(&dat0,""); void *dat1 = 0; datxStr(&dat1,ptr->str);
+		if (note == 0) {if (++ptr->sub == ptr->siz) ptr->sub = 0;}
+		else {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
 		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
 		break;}
 	case (Combine): { // evaluate expression and write to other
 		void *dat = 0; int typ = datxEval(&dat,ptr->exp,ptr->dst[0]->out);
 		shareLoop(datxPut(0,dat),ptr->dst[0]->idx,TYPEDat,ptr->dst[0]->out); free(dat);
-		if (note != 0) {void *dat0 = 0; datxStr(&dat0,""); void *dat1 = 0; datxStr(&dat1,ptr->str);
+		if (note != 0) {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
 		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
 		break;}
 	case (Buffer): { // read from pipe and set variable
 		note = 0; loopType(ptr->inp,ptr->idx,datxClr(0));
 		if (note == 0) {void *dat0 = 0; datxStr(&dat0,ptr->str); void *dat1 = 0; datxGet(0,&dat1);
-		datxInsert(dat0,dat1,ptr->inp); free(dat0); free(dat1);} else {
-		void *dat0 = 0; datxStr(&dat0,""); void *dat1 = 0; datxStr(&dat1,ptr->str);
+		datxInsert(dat0,dat1,ptr->inp); free(dat0); free(dat1);}
+		else {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
 		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
 		break;}
 	case (Execute): ERROR();
