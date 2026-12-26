@@ -50,13 +50,11 @@ void shareNote(int idx)
 int shareExec(const char *exe, struct Argument *arg)
 {
 	int idx = openFork();
-	char *str = 0;
 	struct stat new;
 	if (openCheck(idx) == -1) return idx;
 	arg->inp = openRdfd(idx);
 	arg->out = openWrfd(idx);
-	int tmp = datxClr(0); writeArgument(arg,tmp);
-	showType(&str,TYPEArgument,tmp);
+	char *str = 0; showArgument(arg,&str);
 	int ret = openExec(exe,str); free(str);
 	return ret;
 }
