@@ -407,11 +407,6 @@ void datxTypstr(void **dat, int typ)
 	FOREACH_ENUM(TYPSTR_CASE)
 	FOREACH_STRUCT(TYPSTR_CASE)}
 }
-void datxExtract(void **fld, void *src, int num, int sub, int stp, int ftp)
-{
-	// "void writeField(int typ, int fld, int sub, int ifd, int ofd)" writes from field of struct
-	writeField(stp,num,sub,datxPut(0,src),datxClr(1)); datxGet(1,fld);
-}
 #define HIDE_BASIC(NAME,NUM,TYPE) {TYPE val = 0; int idx = 0; if (hide ## NAME(&val,str,&idx)) {write ## NAME(val,datxClr(0)); typ = NUM; break;}}
 #define HIDE_ENUM(NAME,NUM,TYPE) {TYPE val = NAME ## s; int idx = 0; if (hide ## NAME(&val,str,&idx) && !isalpha(str[idx])) {writeInt(val,datxClr(0)); typ = NUM; break;}}
 #define HIDE_STRUCT(NAME,NUM,TYPE) {TYPE val = {0}; int idx = 0; if (hide ## NAME(&val,str,&idx)) {write ## NAME(&val,datxClr(0)); free ## NAME(&val); typ = NUM; break;}}
@@ -837,7 +832,8 @@ int datxEval(void **dat, struct Express *exp, int typ)
 		if (identSubtype(typ0,num) != typ1) ERROR();
 		if (typ == -1) typ = typ0; if (typ != typ0) ERROR();
 		if (typ2 != TYPEInt) ERROR();
-		fldptr(dat,dat0,dat1,num,*datxIntz(0,dat2),typ0,typ1);
+		if (fldptr) fldptr(dat,dat0,dat1,num,*datxIntz(0,dat2),typ0,typ1);
+		else {readField(typ0,num,*datxIntz(0,dat2),datxPut(0,dat0),datxPut(1,dat1),datxClr(2)); datxGet(2,dat);}
 		free(dat0); free(dat1); free(dat2);} break;
 	case (ExtOp): {
 		void *dat0 = 0; int typ0 = datxEval(&dat0,&exp->ext[0],-1);
@@ -846,7 +842,7 @@ int datxEval(void **dat, struct Express *exp, int typ)
 		int typ1 = identSubtype(typ0,num);
 		if (typ == -1) typ = typ1; if (typ != typ1) ERROR();
 		if (typ2 != TYPEInt) ERROR();
-		datxExtract(dat,dat0,num,*datxIntz(0,dat2),typ0,typ1);
+		writeField(typ0,num,*datxIntz(0,dat2),datxPut(0,dat0),datxClr(1)); datxGet(1,dat);
 		free(dat0); free(dat2);} break;
 	case (TimOp): {
 		struct timespec ts;
