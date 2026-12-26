@@ -1,9 +1,0 @@
-module face {
-	header "face.h"
-}
-module type {
-	header "type.h"
-}
-module plane {
-	header "plane.h"
-}

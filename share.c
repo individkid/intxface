@@ -2,6 +2,7 @@
 #include "type.h"
 #include "datx.h"
 #include "luax.h"
+#include "sugx.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -10,33 +11,29 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <ctype.h>
+#include <limits.h>
 
 int note = 0;
 struct Wrap {
-	enum Stream tag;
 	int nxt; // next if this is on wake list
-	int sub; // dst subscript
+	int msk; // mask of events
 	int siz; // dst size
-	struct Wrap **dst; // where to write for tag==Fanout,Combine
-	int vld; // tag==Fanout,Buffer idx(2) inp(1) out(4) valid
-	int idx; // tag==Fanout,Buffer reads from here
-	int inp; // type to read from here
-	int out; // type to write to here
-	struct Express *exp; // for tag==Combine
-	char *str; // for tag==Fanout,Combine,Buffer
+	struct Wrap **dst; // where to write
+	int idx; // pipe for writing here
+	int typ; // type for writing here
+	struct Express *exp; // where and what to write
 } *wrap = 0; // per argv that is a Valve
 char *buffer = 0; // reallocatable packed of nestRepl
-int args = 0;
+int args = 0; // number of Valve arguments
 int **back = 0; // per value lists to add to wake
+int **mask = 0; // per value lists of mask of value in list
 int *refs = 0; // per value list length
 int vals = 0; // number of values in expressions
 int wake = 0; // first to process before waiting for readable pipe
-int vlds = 0;
-int nxts = 0;
+int vlds = 0; //
+int nxts = 0; // for writing constants to
 void *peek = 0;
-const char *err1 = "ERROR: argument after Combine should be Fanout or Buffer\n";
-const char *err2 = "ERROR: argument after Execute should be Fanout or Buffer\n";
-const char *err3 = "ERROR: argument after Constant should be Fanout or Buffer\n";
+const char *err3 = "ERROR: argument after constant must have proper typ\n";
 
 void shareExit(int sig)
 {
@@ -65,91 +62,54 @@ void shareArgs(int sub, const char *str)
 void shareVals(int sub, const char *str)
 {
 	struct Wrap *ptr = &wrap[sub];
-	struct Wrap *nxt = (sub+1 < args ? &wrap[sub+1] : 0);
 	struct Valve arg = {0}; int len = 0; hideValve(&arg,str,&len);
-	switch (arg.tag) {
-	case (Fanout): { // allocate links; map name; set type; take name
+	// allocate links;
 		ptr->siz = arg.siz; ptr->dst = (struct Wrap**)malloc(arg.siz*sizeof(struct Wrap *));
+	// map name;
 		void *dat = 0; datxInt(&dat,sub); datxInserts("P",arg.str,dat,TYPEInt); free(dat);
-		ptr->vld |= 1; ptr->inp = identType(arg.typ);
-		ptr->str = arg.str; arg.str = 0;
-		break;}
-	case (Combine): // index variables; allocate link; take expression
-		if (!nxt) {fprintf(stderr,"%s",err1); exit(-1);} // writes to pipe in next wrap
-		else {for (int i = 0; i < arg.num; i++) {
+	// set type;
+		ptr->typ = identType(arg.typ);
+	// index variables;
+		for (int i = 0; i < arg.num; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"R",arg.dep[i]); if (typ < 0) {
 		datxInt(dat,vals++); datxInserts("R",arg.dep[i],dat,TYPEInt);}
 		else if (typ != TYPEInt) ERROR(); free(dat);}
-		ptr->siz = 1; ptr->dst = (struct Wrap **)malloc(sizeof(struct Wrap *));
-		ptr->exp = arg.exp; arg.exp = 0;
-		ptr->str = arg.str; arg.str = 0;
-		break;}
-	case (Buffer): { // map name; set type; take name
-		void *dat = 0; datxInt(&dat,sub); datxInserts("P",arg.str,dat,TYPEInt); free(dat);
-		ptr->vld |= 1; ptr->inp = identType(arg.typ);
-		ptr->str = arg.str; arg.str = 0;
-		break;}
-	case (Execute): // filter to next
-		if (!nxt) {fprintf(stderr,"%s",err2); exit(-1);} // writes to pipe in next wrap
-		else {nxt->idx = shareExec(arg.url,arg.arg);
-		*userIdent(nxt->idx) = (void*)(intptr_t)(sub+1);
-		nxt->vld |= 6; nxt->out = identType(arg.typ);
-		break;}
-	default: ERROR();}
+	// take expression;
+		allocExpress(&ptr->exp,2);
+		for (int i = 0; i < 2; i++) copyExpress(&ptr->exp[i],&arg.exp[i]);
 	freeValve(&arg);
 }
 void shareRefs(int sub, const char *str)
 {
 	struct Wrap *ptr = &wrap[sub];
-	struct Wrap *nxt = (sub+1 < args ? &wrap[sub+1] : 0);
 	struct Valve arg = {0}; int len = 0; hideValve(&arg,str,&len);
-	switch (arg.tag) {
-	case (Fanout): { // open pipe; register wake; lookup links
-		if (ptr->vld != 1 && ptr->vld != 7) {ERROR();} else if (ptr->vld == 1) {
-		ptr->vld |= 6; ptr->idx = openPipe(); ptr->out = identType(arg.typ);
-		*userIdent(ptr->idx) = (void*)(intptr_t)sub;}
+	// open pipe;
+		if (*arg.url) ptr->idx = shareExec(arg.url,arg.arg);
+		else if (ptr->typ >= 0) ptr->idx = openPipe();
+		if (*arg.url || ptr->typ >= 0) *userIdent(ptr->idx) = (void*)(intptr_t)sub;
+	// lookup links;
 		for (int i = 0; i < ptr->siz; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"P",arg.dst[i]);
 		if (typ != TYPEInt) ERROR();
 		ptr->dst[i] = &wrap[*datxIntz(0,dat)]; free(dat);}
-		break;}
-	case (Combine): // link next; count references
-		if (ptr->vld != 0) {fprintf(stderr,"%s",err2); exit(-1);}
-		else if (!nxt) {fprintf(stderr,"%s",err1); exit(-1);}
-		else if (nxt->vld == 0) {fprintf(stderr,"%s",err1); exit(-1);}
-		else {ptr->dst[0] = nxt;
+	// count references;
 		for (int i = 0; i < arg.num; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"R",arg.dep[i]);
 		if (typ != TYPEInt) ERROR();
 		refs[*datxIntz(0,dat)] += 1; free(dat);}
-		break;}
-	case (Buffer): { // open pipe; register wake
-		if (ptr->vld != 1 && ptr->vld != 7) {ERROR();} else if (ptr->vld == 1) {
-		ptr->vld |= 6; ptr->idx = openPipe(); ptr->out = identType(arg.typ);
-		*userIdent(ptr->idx) = (void*)(intptr_t)sub;}
-		break;}
-	case (Execute):
-		if (ptr->vld != 0) {fprintf(stderr,"%s",err2); exit(-1);} else {
-		break;}
-	default: ERROR();}
 	freeValve(&arg); vlds++;
 }
 void shareBack(int sub, const char *str)
 {
 	struct Wrap *ptr = &wrap[sub];
 	struct Valve arg = {0}; int len = 0; hideValve(&arg,str,&len);
-	switch (arg.tag) {
-	case (Fanout): break;
-	case (Combine): { // add backrefs
+	// add backrefs;
 		for (int i = 0; i < arg.num; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"R",arg.dep[i]);
 		if (typ != TYPEInt) ERROR();
 		back[*datxIntz(0,dat)][refs[*datxIntz(0,dat)]] = sub;
+		mask[*datxIntz(0,dat)][refs[*datxIntz(0,dat)]] = (1<<i?1<<i:INT_MIN);
 		refs[*datxIntz(0,dat)] += 1; free(dat);}
-		break;}
-	case (Buffer): break;
-	case (Execute): break;
-	default: ERROR();}
 	freeValve(&arg); nxts++;
 }
 void shareNone(int typ, const char *str)
@@ -157,8 +117,8 @@ void shareNone(int typ, const char *str)
 	// printf("shareNone %d %s\n",typ,str);
 }
 void shareConst(int typ, const char *str)
-{ // note argument constants cannot be Valve
-	if (nxts == args || !wrap[nxts].vld) {
+{
+	if (wrap[nxts].typ != typ) {
 	fprintf(stderr,"%s",err3);
 	exit(-1);} else {
 	int len = 0; hideType(str,&len,typ,wrap[nxts].idx);}
@@ -218,8 +178,10 @@ void shareCallback(void *key)
 	// set up linked list of wrap dependent upon key
 	for (int i = 0; i < refs[ref]; i++) {
 	int sub = back[ref][i];
+	int msk = mask[ref][i];
 	struct Wrap *ptr = &wrap[sub];
-	if (ptr->nxt == args) {ptr->nxt = wake; wake = sub;}}
+	if (ptr->nxt == args) {ptr->nxt = wake; wake = sub;}
+	ptr->msk |= msk;}
 }
 void shareLoop(int src, int dst, int stp, int dtp)
 {
@@ -235,28 +197,27 @@ void shareLoop(int src, int dst, int stp, int dtp)
 }
 void shareWrap(struct Wrap *ptr)
 {
-	switch (ptr->tag) {
-	case (Fanout): { // read from pipe and write to others
-		note = 0; shareLoop(ptr->idx,ptr->dst[ptr->sub]->idx,ptr->inp,ptr->dst[ptr->sub]->out);
-		if (note == 0) {if (++ptr->sub == ptr->siz) ptr->sub = 0;}
-		else {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
-		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
-		break;}
-	case (Combine): { // evaluate expression and write to other
-		void *dat = 0; int typ = datxEval(&dat,ptr->exp,ptr->dst[0]->out);
-		shareLoop(datxPut(0,dat),ptr->dst[0]->idx,TYPEDat,ptr->dst[0]->out); free(dat);
-		if (note != 0) {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
-		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
-		break;}
-	case (Buffer): { // read from pipe and set variable
-		note = 0; loopType(ptr->inp,ptr->idx,datxClr(0));
-		if (note == 0) {void *dat0 = 0; datxStr(&dat0,ptr->str); void *dat1 = 0; datxGet(0,&dat1);
-		datxInsert(dat0,dat1,ptr->inp); free(dat0); free(dat1);}
-		else {void *dat0 = 0; datxStr(&dat0,"_"); void *dat1 = 0; datxStr(&dat1,ptr->str);
-		datxInsert(dat0,dat1,TYPEStr); free(dat0); free(dat1);}
-		break;}
-	case (Execute): ERROR();
-	default: ERROR();}
+	if (ptr->msk == 0) { // read from pipe; put in @_
+		loopType(ptr->typ,ptr->idx,datxClr(0));
+	    void *dat0 = 0; datxStr(&dat0,"_");
+	    void *dat1 = 0; datxGet(0,&dat1);
+	    datxInsert(dat0,dat1,ptr->typ);
+	    free(dat0); free(dat1);
+	} else { // put ptr->msk in @_
+	    void *dat0 = 0; datxStr(&dat0,"_");
+	    void *dat1 = 0; datxInt(&dat1,ptr->msk);
+	    datxInsert(dat0,dat1,ptr->typ);
+	    free(dat0); free(dat1);
+	}
+	// evaluate for which pipe to write to
+		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[0],TYPEInt);
+		if (typ != TYPEInt) ERROR();
+		int idx = *datxIntz(0,dat); free(dat);
+		if (idx >= ptr->siz) ERROR();
+	// if valid pipe index, evaluate for what to write
+		if (idx > 0) {
+		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[1],ptr->dst[idx]->typ);
+		loopType(ptr->dst[idx]->typ,datxPut(0,dat),ptr->dst[idx]->idx); free(dat);}
 }
 void shareAppend(char **buf, char **nxt, int *lim, int *tot, int siz)
 {
@@ -315,29 +276,45 @@ void shareArgv(int *argc, char ***argv)
 	for (int i = 1; i < *argc; i++) {temp[i] = space; space += strlen(space)+1;}
 	*argv = temp; free(sizes);
 }
+void shareSugar(const char *str)
+{
+    struct Express **exp = 0;
+    int dim = sugarHide(&exp,str);
+    for (int i = 0; i < dim; i++) {
+    void *dat = 0; int typ = datxEval(&dat,exp[i],-1); free(dat);
+    freeExpress(exp[i]);
+    allocExpress(&exp[i],0); exp[i] = 0;}
+    free(exp);
+}
 
 int main(int argc, char **argv)
 {
 	struct sigaction act;
 	act.sa_handler = shareExit;
 	if (sigaction(SIGCHLD,&act,0) < 0) ERROR();
-	noteFunc(shareNote); datxSingle(); shareStdin(&argc,&argv); shareArgv(&argc,&argv);
+	noteFunc(shareNote); datxSingle();
+	shareStdin(&argc,&argv);
+	shareArgv(&argc,&argv);
+    for (int i = 1; i < argc; i++) {
+    sugarRepl(&argv[i],'$'); // replace $() by Express
+    sugarEval(shareSugar,argv[i],'!'); // evaluate !() in the embedding
+    sugarFilt(&argv[i],'!');} // filter out !() before hide and process below
 	shareParse(argc,argv,shareSyntax,shareNone,shareArgs); // initialize args
 	wrap = (struct Wrap*)malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
-	wrap[args].idx = openPipe(); wrap[args].out = TYPEStr;
+	wrap[args].idx = openPipe(); wrap[args].typ = TYPEStr;
 	*userIdent(wrap[args].idx) = (void*)(intptr_t)args;
 	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
 	shareParse(argc,argv,shareError,shareNone,shareVals); // map strings to subscripts; open filters
-	back = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
-	for (int i = 0; i < vals; i++) {back[i] = 0; refs[i] = 0;}
+	back = (int**)malloc(vals*sizeof(int*)); mask = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
+	for (int i = 0; i < vals; i++) {back[i] = 0; mask[i] = 0; refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareNone,shareRefs); // count back list sizes; open pipes
-	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
+	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); mask[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	shareParse(argc,argv,shareError,shareConst,shareBack); // fill in back lists
 	datxPrefix("V"); datxChanged(shareCallback); free(argv);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	while (1) {int sub = 0; int idx = 0;
 	if (wake < args) { // walk through linked list
-	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args;}
+	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args; wrap[sub].msk = 0;}
 	else {idx = waitRead(0,-1); // wait for pipe readable
 	if (idx == wrap[args].idx) { // special case for standard output
 	char *str = 0; readStr(&str,wrap[args].idx); printf("%s\n",str); free(str); break;}

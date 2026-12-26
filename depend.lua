@@ -294,61 +294,6 @@ function trymatch(values,target)
 		dbgline[dbgent] = "15b"; if callmatch(values,line,"^AddressSanitizer: failed to read suppressions file '.*/(%w*).asan'$") and copysource(values,target,".asan") then dbgent = dbgent - 1; return true end
 		dbgline[dbgent] = "15c"; if callmatch(values,line,"^failed to load texture image (%w*).jpg$") and copysource(values,target,".jpg") then dbgent = dbgent - 1; return true end
 		dbgline[dbgent] = "16a"; if callmatch(values,line,"^make: *** [Makefile:[0-9]*: (%w*)G] Error 1$") and findsource(values,"void *","()",".g") and copysource(values,target,".g") then dbgent = dbgent - 1; return true end
-	elseif uname == "" then
-		dbgline[dbgent] = "1a"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)'.  Stop.$") and checksource(values,".c") and makecopy(values,target,"C") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1b"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)C'.  Stop.$") and makecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1c"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)C.o'.  Stop.$") and copysource(values,target,".c") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1d"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).so'.  Stop.$") and makecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1e"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)Cpp.o'.  Stop.$") and copysource(values,target,".cpp") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1f"; if callmatch(values,line,"^make: *** No rule to make target '([%w]*)Lua'.  Stop.$") and copysource(values,target,".lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1g"; if callmatch(values,line,"^make: *** No rule to make target '([%w]*).lua'.  Stop.$") and copysource(values,target,".lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1h"; if callmatch(values,line,"^make: *** No rule to make target '([%w]*)Hs'.  Stop.$") and copysource(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1i"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)C.o'.  Stop.$") and copyxtra(values,target,".gen") and makecopy(values,target,".c") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1j"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)'.  Stop.$") and checksource(values,".cpp") and makecopy(values,target,"Cpp") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1k"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)Cpp'.  Stop.$") and makecopy(values,target,"Cpp.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1l"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)Cpp.o'.  Stop.$") and copysource(values,target,"Cpp.mk") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1m"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).vsv'.  Stop.$") and copysource(values,target,".vg") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1n"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).fsv'.  Stop.$") and copysource(values,target,".fg") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "1o"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)'.  Stop.$") and checksource(values,".hs") and makecopy(values,target,"Hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "2a"; if callmatch(values,line,"^.*: fatal error: (%w*).h: No such file or directory$") and copysource(values,target,".h") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "2b"; if callmatch(values,line,"^.*: fatal error: (%w*).h: No such file or directory$") and copyxtra(values,target,".gen") and makecopy(values,target,".h") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "2b"; if callmatch(values,line,"^.*: fatal error: (%w*).cpp: No such file or directory$") and copysource(values,target,".cpp") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "3a"; if callmatch(values,line,"^lua: cannot open (%w*).gen: No such file or directory$") and copysource(values,target,".gen") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "3b"; if callmatch(values,line,"^lua: cannot open (%w*).lua: No such file or directory$") and copysource(values,target,".lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "3b"; if callmatch(values,line,"^lua: cannot open (%w*).lua: No such file or directory$") and copyxtra(values,target,".gen") and makecopy(values,target,".lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "4a"; if callmatch(values,line,"^lua: [%w./]*:[%d]*: module '(%w*)' not found:$") and makecopy(values,target,".so") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "5a"; if callmatch(values,line,"^.*./([%w.]*): undefined symbol: (%w*)$") and findsource(values,"^[^[:space:]][^[:space:]]* *","\\(.*\\)$",".cpp") and remakecopy(values,target,"Cpp.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "5b"; if callmatch(values,line,"^.*./([%w.]*): undefined symbol: (%w*)$") and findsource(values,"^[^[:space:]][^[:space:]]* *","\\(.*\\)$",".c") and remakecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6a"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).c', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".c") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6b"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).h', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".h") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6c"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)Cpp.o', needed by '[%w.]*'.  Stop.$") and makecopy(values,target,"Cpp.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6d"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).cpp', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".cpp") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6e"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)C.o', needed by '[%w.]*'.  Stop.$") and makecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6f"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).lua', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6g"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).gen', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".gen") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6h"; if callmatch(values,line,"^make: *** No rule to make target '(%w*)Cpp.mk', needed by '[%w.]*'.  Stop.$") and copysource(values,target,"Cpp.mk") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "6i"; if callmatch(values,line,"^make: *** No rule to make target '(%w*).hs', needed by '[%w.]*'.  Stop.$") and copysource(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "7a"; if callmatch(values,line,"^.*: undefined reference to `(%w*)'$") and findsource(values,"^[^[:space:]][^[:space:]]* *\\*?","\\(.*\\)$",".c") and makecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "7d"; if callmatch(values,line,"^.*: undefined reference to `(%w*)'$") and findsource(values,"^[^[:space:]][^[:space:]]* *\\*?","\\(.*\\)$",".cpp") and makecopy(values,target,"Cpp.o") then dbgent = dbgent - 1; return true end
-		-- TODO optimize by processing multiple undefined reference without recompiling after each
-		dbgline[dbgent] = "7b"; if callmatch(values,line,"^.*: undefined reference to `([a-z]*)([A-Z]%w*)'$") and findsource(values,"^"," = {",".gen") and recopyxtra(values,target,".gen") and unmakecopy(values,target,"C.o",".c") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "7c"; if callmatch(values,line,"^.*: undefined reference to '(%w*)'$") and findsource(values,"^[^[:space:]][^[:space:]]* *\\*?","\\(.*\\)$",".c") and makecopy(values,target,"C.o") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "8a"; if callmatch(values,line,"^.*: %W*(%w*)C: not found$") and makecopy(values,target,"C") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "8b"; if callmatch(values,line,"^.*: %W*(%w*)Lua: not found$") and makecopy(values,target,"Lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "8c"; if callmatch(values,line,"^.*: %W*(%w*)Hs: not found$") and makecopy(values,target,"Hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "9a"; if callmatch(values,line,"^.*: cannot execute file: (%w*)Lua$") and makecopy(values,target,"Lua") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "9b"; if callmatch(values,line,"^.*: cannot execute file: (%w*)Hs$") and makecopy(values,target,"Hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "9c"; if callmatch(values,line,"^.*: cannot execute file: (%w*)C$") and makecopy(values,target,"C") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "10a"; if callmatch(values,line,"^    Could not find module ‘([%w]*)’$") and findsource(values,"^module "," where$",".hs") and copysource(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "10b"; if callmatch(values,line,"^    Could not find module ‘([%w]*)’$") and findsource(values,"module "," where",".gen") and uncopyxtra(values,target,".gen") and makecopy(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "11a"; if callmatch(values,line,"^      [a-z]*([A-Z]%w*) :: .*$") and findsource(values,"^"," = {",".gen") and recopyxtra(values,target,".gen") and unmakecopy(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "12a"; if callmatch(values,line,"^    Not in scope: type constructor or class ‘([%w]*)’$") and findsource(values,"^"," = {",".gen") and recopyxtra(values,target,".gen") and unmakecopy(values,target,".hs") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "13a"; if callmatch(values,line,"^make: *** [Makefile:[0-9]*: (%w*)G] Error 1$") and findsource(values,"void *","()",".g") and copysource(values,target,".g") then dgbent = dbgent - 1; return true end
-		dbgline[dbgent] = "14a"; if callmatch(values,line,"^/bin/sh: [%d]*: ./(%w*)Cpp: not found$") and makecopy(values,target,"Cpp") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "15a"; if callmatch(values,line,"^.*: cannot load library: (%w*)G$") and makecopy(values,target,"G") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "15b"; if callmatch(values,line,"^failed to open shader: (%w*)G$") and makecopy(values,target,"G") then dbgent = dbgent - 1; return true end
-		dbgline[dbgent] = "16a"; if callmatch(values,line,"^failed to load texture image: (%w*).jpg$") and copysource(values,target,".jpg") then dbgent = dbgent - 1; return true end
-	elseif uname == "Darwin" then
 	end end
 	for line in io.lines("stderr."..target) do io.stderr:write(line.."\n") end
 	os.exit(-1)
@@ -360,7 +305,7 @@ function trymake(values,target)
 	indentwrite(target..":"..dbgline[dbgent].." trymake:"..target.."\n",dbgent)
 	os.execute("rm -f subdir."..target.."/"..target.." stderr."..target.." stdout."..target)
 	os.execute("mkdir -p subdir."..target)
-	os.execute("cp Makefile module.modulemap subdir."..target)
+	os.execute("cp Makefile subdir."..target)
 	while true do
 		writeout("subdir."..target,depends)
 		-- writextra("subdir."..target,extras)

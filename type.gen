@@ -483,12 +483,6 @@ Valid = { --
 	"Toform", -- apply matrix to elements
 	"Torand", -- randomize elements
 }
-Stream = { -- commandline process pipe connector
-	"Fanout", -- write from readable pipe round robin to one of several pipes
-	"Combine", -- write to pipe from expression if any of several expression values change
-	"Buffer", -- set expression value from pipe
-	"Execute", -- start a filter between the last and next pipe
-}
 Operate = { -- little language expressions
 	"AddOp",
 	"SubOp",
@@ -2586,16 +2580,15 @@ Argument = { -- commandline argument
 	{"str","Str",{["typ"]={["Holez"]=true}},{}}, -- listen port
 }
 Valve = { -- setup for system dynamic
-	{"tag","Stream",{},""},
-	{"siz","Int",{["tag"]={["Fanout"]=true}},{}},
-	{"dst","Str",{["tag"]={["Fanout"]=true}},"siz"},
-	{"typ","Str",{["tag"]={["Fanout"]=true,["Buffer"]=true,["Execute"]=true}},{}},
-	{"str","Str",{["tag"]={["Fanout"]=true,["Buffer"]=true,["Combine"]=true}},{}},
-	{"url","Str",{["tag"]={["Execute"]=true}},{}},
-	{"arg","Argument",{["tag"]={["Execute"]=true}},1},
-	{"exp","Express",{["tag"]={["Combine"]=true}},1},
-	{"num","Int",{["tag"]={["Combine"]=true}},{}},
-	{"dep","Str",{["tag"]={["Combine"]=true}},"num"},
+	{"siz","Int",{},{}}, -- number of possible valves to write to
+	{"dst","Str",{},"siz"}, -- other valves to write to
+	{"typ","Str",{},{}}, -- typ of struct written to this valve
+	{"str","Str",{},{}}, -- name to allow others to write here
+	{"url","Str",{},{}}, -- bump in wire process to execute
+	{"arg","Argument",{},1}, -- execute url with pope descriptors
+	{"exp","Express",{},2}, -- takes input or mask; returns dst index
+	{"num","Int",{},{}}, -- number of bits in mask of wakeup events
+	{"dep","Str",{},"num"}, -- variable names to be sensitive to
 }
 --HERE
 -- below for depend.lua
