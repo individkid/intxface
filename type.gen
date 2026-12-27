@@ -559,15 +559,6 @@ Program = { -- process type in standard commandline argument
 	"Framez", -- video little language
 	"Sharez", -- Valve
 }
-Tag = { -- type of data piped between processes
-	"Persistz", -- file hole side
-	"Eventz", -- line
-	"Centerz", -- plane
-	"Changez", -- space
-	-- video little language -- frame
-	"Valvez", -- share
-	"Strz", -- hello ok again
-}
 --HERE Constants
 MicroStride = { -- micro -> binding -> stride
 	{"Micro","MicroFetDrw","Int","0","Int","48"}, -- VertexRes

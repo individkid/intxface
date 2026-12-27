@@ -172,10 +172,10 @@ int datxCompare(void *one, void *oth)
 	if (*((char*)one+i) > *((char*)oth+i)) return 1;}
 	return 0;
 }
-int datxFind(void **val, const void *key)
+int datxFindz(void **val, const void *pre, const void *key)
 {
 	int idx = 0; int siz = sizs; void *dat = 0;
-	if (prefix) datxJoin(&dat,prefix,key); else assignDat(&dat,key);
+	if (pre) datxJoin(&dat,pre,key); else assignDat(&dat,key);
 	while (siz > 0) {int cmp = 0;
 	if (idx < 0 || idx >= sizs) ERROR();
 	cmp = datxCompare(dat,keys[idx+siz/2]);
@@ -187,11 +187,11 @@ int datxFind(void **val, const void *key)
 	free(dat); return -1;}
 	assignDat(val,boxs[idx]); free(dat); return typs[idx];
 }
-void datxInsert(const void *key, const void *val, int typ)
+void datxInsertz(const void *pre, const void *key, const void *val, int typ)
 {
     // fprintf(stderr,"datxInsert %d %p\n",*datxIntz(0,val),((struct Center *)(datxIntz(0,val)))->ind);
 	int idx = 0; int siz = sizs; void *dat = 0;
-	if (prefix) datxJoin(&dat,prefix,key);
+	if (pre) datxJoin(&dat,pre,key);
 	else assignDat(&dat,key);
 	while (siz > 0) {int cmp = 0;
 	if (idx < 0 || idx >= sizs) ERROR();
@@ -217,18 +217,26 @@ void datxInsert(const void *key, const void *val, int typ)
 	assignDat(&boxs[idx],val);
 	typs[idx] = typ;
 }
+int datxFind(void **val, const void *key)
+{
+	return datxFindz(val,prefix,key);
+}
+void datxInsert(const void *key, const void *val, int typ)
+{
+	datxInsertz(prefix,key,val,typ);
+}
 int datxFinds(void **val, const char *pre, const char *str)
 {
-	void *key = 0; void *sav = 0; int typ = 0; assignDat(&sav,prefix);
-	free(prefix); datxStr(&prefix,pre); datxStr(&key,str); typ = datxFind(val,key);
-	assignDat(&prefix,sav); free(sav); free(key);
-	return typ;
+	void *dat0 = 0; datxStr(&dat0,pre);
+	void *dat1 = 0; datxStr(&dat1,str);
+	int ret = datxFindz(val,dat0,dat1); free(dat0); free(dat1);
+	return ret;
 }
 void datxInserts(const char *pre, const char *str, void *val, int typ)
 {
-	void *key = 0; void *sav = 0; assignDat(&sav,prefix);
-	free(prefix); datxStr(&prefix,pre); datxStr(&key,str); datxInsert(key,val,typ);
-	assignDat(&prefix,sav); free(sav); free(key);
+	void *dat0 = 0; datxStr(&dat0,pre);
+	void *dat1 = 0; datxStr(&dat1,str);
+	datxInsertz(dat0,dat1,val,typ); free(dat0); free(dat1);
 }
 void datxPush(const void *dat, int typ)
 {

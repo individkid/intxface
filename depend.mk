@@ -42,10 +42,9 @@ planraC: datxC.o faceC.o fmtxC.o metxC.o planeC.o planraC.o protoC.o stlxCpp.o s
 planraC.o: datx.h face.h luax.h metx.h plane.h planra.c proto.h stlx.h type.h
 protoAsanC.o: proto.c proto.h
 protoC.o: proto.c proto.h
-share: shareC
 shareC: datxC.o faceC.o faceCpp.o luaxC.o luaxCpp.o metxC.o protoC.o shareC.o stlxCpp.o sugxC.o typeC.o wrapC.o wrapCpp.o
 shareC.o: datx.h face.h luax.h proto.h share.c sugx.h type.h
-space: spaceHs
+sharer.log: shareC sharer.sh
 spaceHs: face.hs faceC.o naive.hs protoC.o space.hs type.hs
 spacer.log: luax.so spaceHs spacer.lua spacerLua type.lua
 spacerLua: spacer.lua

@@ -3,7 +3,7 @@
 .DELETE_ON_ERROR:
 
 UNAME = $(shell uname)
-all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsan.log planra.log planer.log spacra.log spacer.log hole line space share
+all: facer.log typra.log typer.log filer.log vulkan.log vulkanAsan.log planra.log planer.log spacra.log spacer.log sharer.log hole line
 
 ifeq ($(UNAME),Linux)
 LIBRARIES = -llua -lportaudio -lglfw -lvulkan
@@ -71,6 +71,8 @@ sharer.log:
 
 %C: %C.o
 	$(CXX) -fmax-errors=5 -g -o $@ $(filter %C.o %Cpp.o,$^) ${LIBRARIES} ${LIBRARYPATH}
+%AsanC: %AsanC.o
+	$(CXX) -fmax-errors=5 -lasan -g -o $@ $(filter %C.o %Cpp.o,$^) ${LIBRARIES} ${LIBRARYPATH}
 %Cpp: %Cpp.o
 	$(CXX) -fmax-errors=5 -g -o $@ $(filter %C.o %Cpp.o,$^) -std=c++17 -O2 ${LIBRARIES} ${LIBRARYPATH}
 %AsanCpp: %AsanCpp.o
