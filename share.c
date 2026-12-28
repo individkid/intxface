@@ -249,8 +249,9 @@ void shareCallback(void *key)
 	if (ptr->nxt == args) {ptr->nxt = wake; wake = sub;}
 	ptr->msk |= msk;}
 }
-void shareWrap(struct Wrap *ptr)
+void shareWrap(int sub)
 {
+	struct Wrap *ptr = &wrap[sub];
 	if (ptr->msk == 0) { // read from pipe; put in @_
 		loopType(ptr->typ,ptr->idx,datxClr(0));
 	    void *dat0 = 0; datxStr(&dat0,"_");
@@ -374,10 +375,10 @@ int main(int argc, char **argv)
     if (note == 0) args += 1; else {
     int tmp = 0; note = 0; hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
 	if (note == 0) shareConst(wrap[args].typ,argv[i]); else shareSyntax(len,argv[i]);}}
-	// list Wrap structs that depend upon changed variables
-	datxChanged(shareCallback);
 	for (int i = 1; i < argc; i++) free(argv[i]); free(argv);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
+	// list Wrap structs that depend upon changed variables
+	datxChanged(shareCallback);
 	while (1) {int sub = 0; int idx = 0;
 	if (wake < args) { // walk through linked list
 	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args; wrap[sub].msk = 0;}
@@ -386,6 +387,6 @@ int main(int argc, char **argv)
 	char *str = 0; readStr(&str,wrap[args].idx); printf("%s\n",str); free(str); break;}
 	sub = (int)(intptr_t)*userIdent(idx);}
 	// process from linked list or from readable pipe
-	shareWrap(&wrap[sub]);}
+	shareWrap(sub);}
 	return 0;
 }
