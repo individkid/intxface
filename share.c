@@ -186,7 +186,7 @@ void shareVals(int sub)
 	// index variables;
 		for (int i = 0; i < arg->num; i++) {
 		void *dat = 0; int typ = datxFinds(&dat,"R",arg->dep[i]); if (typ < 0) {
-		datxInt(dat,vals); datxInserts("R",arg->dep[i],dat,TYPEInt); vals += 1;}
+		datxInt(&dat,vals); datxInserts("R",arg->dep[i],dat,TYPEInt); vals += 1;}
 		else if (typ != TYPEInt) ERROR(); free(dat);}
 	// take expression;
 		allocExpress(&ptr->exp,3);

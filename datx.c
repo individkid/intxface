@@ -159,6 +159,14 @@ void datxJoin(void **dat, const void *pre, const void *suf)
 	memcpy((void*)((int*)*dat+1),(void*)((int*)pre+1),*(int*)pre);
 	memcpy((char*)((int*)*dat+1)+*(int*)pre,(void*)((int*)suf+1),*(int*)suf);
 }
+void datxConcat(void **dat, const void *pre, const void *suf)
+{
+	void *dat0 = 0; assignDat(&dat0,pre);
+	int siz = datxVoids(dat0)-1;
+	void *dat1 = 0; datxVoid(&dat1,siz);
+	memcpy(datxVoidz(0,dat1),datxVoidz(0,dat0),siz); free(dat0);
+	datxJoin(dat,dat1,suf); free(dat1);
+}
 int datxCompare(void *one, void *oth)
 {
 	int lne = (one ? *(int*)one : 0);
@@ -175,7 +183,7 @@ int datxCompare(void *one, void *oth)
 int datxFindz(void **val, const void *pre, const void *key)
 {
 	int idx = 0; int siz = sizs; void *dat = 0;
-	if (pre) datxJoin(&dat,pre,key); else assignDat(&dat,key);
+	if (pre) datxConcat(&dat,pre,key); else assignDat(&dat,key);
 	while (siz > 0) {int cmp = 0;
 	if (idx < 0 || idx >= sizs) ERROR();
 	cmp = datxCompare(dat,keys[idx+siz/2]);
@@ -191,8 +199,7 @@ void datxInsertz(const void *pre, const void *key, const void *val, int typ)
 {
     // fprintf(stderr,"datxInsert %d %p\n",*datxIntz(0,val),((struct Center *)(datxIntz(0,val)))->ind);
 	int idx = 0; int siz = sizs; void *dat = 0;
-	if (pre) datxJoin(&dat,pre,key);
-	else assignDat(&dat,key);
+	if (pre) datxConcat(&dat,pre,key); else assignDat(&dat,key);
 	while (siz > 0) {int cmp = 0;
 	if (idx < 0 || idx >= sizs) ERROR();
 	cmp = datxCompare(dat,keys[idx+siz/2]);
@@ -212,10 +219,10 @@ void datxInsertz(const void *pre, const void *key, const void *val, int typ)
 	keys[i] = keys[i-1]; keys[i-1] = 0;
 	boxs[i] = boxs[i-1]; boxs[i-1] = 0;
 	typs[i] = typs[i-1]; typs[i-1] = -1;}
-	if (datxNoteFp) datxNoteFp(dat);
-	assignDat(&keys[idx],dat); free(dat);
+	assignDat(&keys[idx],dat);
 	assignDat(&boxs[idx],val);
 	typs[idx] = typ;
+	if (datxNoteFp) datxNoteFp(dat); free(dat);
 }
 int datxFind(void **val, const void *key)
 {
