@@ -559,6 +559,14 @@ Program = { -- process type in standard commandline argument
 	"Framez", -- video little language
 	"Sharez", -- Valve
 }
+Used = { -- filter out Valve fields for ease of show
+	"General", -- all fields valid
+	"Fanout", -- siz,dst,typ,str
+	"Demux", -- siz,dst,typ,str,exp
+	"Combine", -- exp,num,dep
+	"Buffer", -- typ,str
+	"Filter", -- typ,str,url
+}
 --HERE Constants
 MicroStride = { -- micro -> binding -> stride
 	{"Micro","MicroFetDrw","Int","0","Int","48"}, -- VertexRes
@@ -2571,15 +2579,16 @@ Argument = { -- commandline argument
 	{"str","Str",{["typ"]={["Holez"]=true}},{}}, -- listen port
 }
 Valve = { -- setup for system dynamic
-	{"siz","Int",{},{}}, -- number of possible valves to write to
-	{"dst","Str",{},"siz"}, -- other valves to write to
-	{"typ","Str",{},{}}, -- typ of struct written to this valve
-	{"str","Str",{},{}}, -- name to allow others to write here
-	{"url","Str",{},{}}, -- bump in wire process to execute
-	{"arg","Argument",{},1}, -- execute url with pope descriptors
-	{"exp","Express",{},2}, -- takes input or mask; returns dst index
-	{"num","Int",{},{}}, -- number of bits in mask of wakeup events
-	{"dep","Str",{},"num"}, -- variable names to be sensitive to
+	{"tag","Used",{},{}}, -- disable unused fields
+	{"siz","Int",{["tag"]={["General"]=true,["Fanout"]=true,["Demux"]=true}},{}}, -- number of possible valves to write to
+	{"dst","Str",{["tag"]={["General"]=true,["Fanout"]=true,["Demux"]=true}},"siz"}, -- other valves to write to
+	{"typ","Str",{["tag"]={["General"]=true,["Fanout"]=true,["Demux"]=true,["Buffer"]=true,["Filter"]=true}},{}}, -- typ of struct written to this valve
+	{"str","Str",{["tag"]={["General"]=true,["Fanout"]=true,["Demux"]=true,["Buffer"]=true,["Filter"]=true}},{}}, -- name to allow others to write here
+	{"url","Str",{["tag"]={["General"]=true,["Filter"]=true}},{}}, -- bump in wire process to execute
+	{"arg","Argument",{["tag"]={["General"]=true}},1}, -- execute url with pipe descriptors
+	{"exp","Express",{["tag"]={["General"]=true,["Demux"]=true,["Combine"]=true}},2}, -- takes input or mask; returns dst index
+	{"num","Int",{["tag"]={["General"]=true,["Combine"]=true}},{}}, -- number of bits in mask of wakeup events
+	{"dep","Str",{["tag"]={["General"]=true,["Combine"]=true}},"num"}, -- variable names to be sensitive to
 }
 --HERE
 -- below for depend.lua
