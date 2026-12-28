@@ -23,6 +23,7 @@ struct Wrap {
 	int idx; // pipe for writing here
 	int typ; // type for writing here
 	struct Express *exp; // where and what to write
+	char *str; // variable name for mask or value
 } *wrap = 0; // per argv that is a Valve
 int args = 0; // number of Valve arguments
 int **back = 0; // per value lists to add to wake
@@ -77,26 +78,25 @@ void shareSide(const char *str)
     allocExpress(&exp[i],0); exp[i] = 0;}
     free(exp);
 }
-void shareZero(int wfd)
-{
-	shareWrite("#0",wfd);
-}
-void shareUnder(int wfd)
-{
-	shareWrite("@_",wfd);
-}
-void shareAssign(const char *str, int wfd)
+void shareHash(int val, int wfd)
 {
 	char *exp = 0;
-	asprintf(&exp,"Non %s = @_ ; #-1 Op",str);
+	asprintf(&exp,"#%d",val);
+	shareWrite(exp,wfd);
+	free(exp);
+}
+void shareAtval(const char *str, int wfd)
+{
+	char *exp = 0;
+	asprintf(&exp,"@%s",str);
 	shareWrite(exp,wfd);
 	free(exp);
 }
 void shareRobin(const char *str, int siz, int wfd)
 {
 	char *exp = 0; int max = siz-1; char *pre = 0;
-	asprintf(&exp,"Cnd #0 == LO @%s #%d Cmp , Non %s = Add @%s #1 Op ; Sub @%s #1 Op Op ; #0 == #1 Non %s = #0 ; %d Op Op",str,max,str,str,str,str,max);
-	asprintf(&pre,"%s = #0",str);
+	asprintf(&exp,"Cnd #0 == LO @%s_ #%d Cmp , Non %s_ = Add @%s_ #1 Op ; Sub @%s_ #1 Op Op ; #0 == #1 Non %s_ = #0 ; %d Op Op",str,max,str,str,str,str,max);
+	asprintf(&pre,"%s_ = #0",str);
 	shareWrite(exp,wfd);
 	shareSide(pre);
 	free(exp); free(pre);
@@ -117,8 +117,9 @@ void shareHide(struct Valve *ptr, const char *str)
 	writeStr(tmp.str,wfd); // str
 	writeStr("",wfd); // url
 	writeArgument(&arg,wfd); // arg
-	shareRobin(tmp.str,tmp.siz,wfd); // exp[0]
-	shareUnder(wfd); // exp[1]
+	shareHash(1,wfd); // exp[0]
+	shareRobin(tmp.str,tmp.siz,wfd); // exp[1]
+	shareAtval(tmp.str,wfd); // exp[2]
 	writeInt(0,wfd); // num
 	break; case (Demux):
 	writeInt(General,wfd); // tag
@@ -130,6 +131,7 @@ void shareHide(struct Valve *ptr, const char *str)
 	writeArgument(&arg,wfd); // arg
 	writeExpress(&tmp.exp[0],wfd); // exp[0]
 	writeExpress(&tmp.exp[1],wfd); // exp[1]
+	writeExpress(&tmp.exp[2],wfd); // exp[2]
 	writeInt(0,wfd); // num
 	break; case (Combine):
 	writeInt(General,wfd); // tag
@@ -141,6 +143,7 @@ void shareHide(struct Valve *ptr, const char *str)
 	writeArgument(&arg,wfd); // arg
 	writeExpress(&tmp.exp[0],wfd); // exp[0]
 	writeExpress(&tmp.exp[1],wfd); // exp[1]
+	writeExpress(&tmp.exp[2],wfd); // exp[2]
 	writeInt(tmp.num,wfd); // num
 	for (int i = 0; i < tmp.num; i++) writeStr(tmp.dep[i],wfd); // dep
 	break; case (Buffer):
@@ -150,8 +153,9 @@ void shareHide(struct Valve *ptr, const char *str)
 	writeStr(tmp.str,wfd); // str
 	writeStr("",wfd); // url
 	writeArgument(&arg,wfd); // arg
-	shareAssign(tmp.str,wfd); // exp[0]
-	shareZero(wfd); // exp[1]
+	shareHash(0,wfd); // exp[0]
+	shareHash(0,wfd); // exp[1]
+	shareHash(0,wfd); // exp[2]
 	writeInt(0,wfd); // num
 	break; case (Filter):
 	writeInt(General,wfd); // tag
@@ -161,8 +165,9 @@ void shareHide(struct Valve *ptr, const char *str)
 	writeStr(tmp.str,wfd); // str
 	writeStr(tmp.url,wfd); // url
 	writeArgument(&arg,wfd); // arg
-	shareZero(wfd); // exp[0]
-	shareUnder(wfd); // exp[1]
+	shareHash(1,wfd); // exp[0]
+	shareHash(0,wfd); // exp[1]
+	shareAtval(tmp.str,wfd); // exp[2]
 	writeInt(0,wfd); // num
 	}
 	freeValve(&tmp); freeValve(ptr); readValve(ptr,wfd);
@@ -184,8 +189,9 @@ void shareVals(int sub)
 		datxInt(dat,vals); datxInserts("R",arg->dep[i],dat,TYPEInt); vals += 1;}
 		else if (typ != TYPEInt) ERROR(); free(dat);}
 	// take expression;
-		allocExpress(&ptr->exp,2);
-		for (int i = 0; i < 2; i++) copyExpress(&ptr->exp[i],&arg->exp[i]);
+		allocExpress(&ptr->exp,3);
+		for (int i = 0; i < 3; i++) copyExpress(&ptr->exp[i],&arg->exp[i]);
+		ptr->str = 0; assignStr(&ptr->str,arg->str);
 }
 void shareRefs(int sub)
 {
@@ -252,28 +258,39 @@ void shareCallback(void *key)
 void shareWrap(int sub, int msk)
 {
 	struct Wrap *ptr = &wrap[sub];
-	if (msk == 0) { // read from pipe; put in @_
+	if (msk == 0) { // read from pipe; put in ptr->str
 		loopType(ptr->typ,ptr->idx,datxClr(0));
-	    void *dat0 = 0; datxStr(&dat0,"_");
+	    void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
 	    void *dat1 = 0; datxGet(0,&dat1);
 	    datxInsert(dat0,dat1,ptr->typ);
 	    free(dat0); free(dat1);
-	} else { // put msk in @_
-	    void *dat0 = 0; datxStr(&dat0,"_");
+	} else { // put msk in ptr->str
+	    void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
 	    void *dat1 = 0; datxInt(&dat1,msk);
 	    datxInsert(dat0,dat1,ptr->typ);
 	    free(dat0); free(dat1);
 	}
-	// evaluate for which pipe to write to
+	// evaluate for how many to write
 		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[0],TYPEInt);
+		if (typ != TYPEInt) ERROR();
+		int siz = *datxIntz(0,dat); free(dat);
+	for (int i = 0; i < siz; i++) {
+	// set loop index into @_
+	    void *dat0 = 0; datxStr(&dat0,"_");
+	    void *dat1 = 0; datxInt(&dat1,i);
+	    datxInsert(dat0,dat1,TYPEInt);
+	    free(dat0); free(dat1);
+	// evaluate for which pipe to write to
+		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[1],TYPEInt);
 		if (typ != TYPEInt) ERROR();
 		int idx = *datxIntz(0,dat); free(dat);
 		if (idx >= ptr->siz) ERROR();
 	// if valid pipe index, evaluate for what to write
 		if (idx >= 0) {
-		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[1],-1);
+		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[2],-1);
 		if (typ != ptr->dst[idx]->typ) {fprintf(stderr,"%s\n",err2); exit(-1);}
 		loopType(ptr->dst[idx]->typ,datxPut(0,dat),ptr->dst[idx]->idx); free(dat);}
+	}
 }
 
 void shareAppend(char ***buf, int *tot, int siz)

@@ -2586,7 +2586,7 @@ Valve = { -- setup for system dynamic
 	{"str","Str",{["tag"]={["General"]=true,["Fanout"]=true,["Demux"]=true,["Buffer"]=true,["Filter"]=true}},{}}, -- name to allow others to write here
 	{"url","Str",{["tag"]={["General"]=true,["Filter"]=true}},{}}, -- bump in wire process to execute
 	{"arg","Argument",{["tag"]={["General"]=true}},1}, -- execute url with pipe descriptors
-	{"exp","Express",{["tag"]={["General"]=true,["Demux"]=true,["Combine"]=true}},2}, -- takes input or mask; returns dst index
+	{"exp","Express",{["tag"]={["General"]=true,["Demux"]=true,["Combine"]=true}},3}, -- takes input or mask; returns dst index(s) and value(s)
 	{"num","Int",{["tag"]={["General"]=true,["Combine"]=true}},{}}, -- number of bits in mask of wakeup events
 	{"dep","Str",{["tag"]={["General"]=true,["Combine"]=true}},"num"}, -- variable names to be sensitive to
 }
