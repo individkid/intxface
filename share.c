@@ -168,8 +168,9 @@ void shareHide(struct Valve *ptr, const char *str)
 	freeValve(&tmp); freeValve(ptr); readValve(ptr,wfd);
 }
 
-void shareVals(int sub, struct Valve *arg)
+void shareVals(int sub)
 {
+	struct Valve *arg = &vlvs[sub];
 	struct Wrap *ptr = &wrap[sub];
 	// allocate links;
 		ptr->siz = arg->siz; ptr->dst = (struct Wrap**)malloc(arg->siz*sizeof(struct Wrap *));
@@ -186,8 +187,9 @@ void shareVals(int sub, struct Valve *arg)
 		allocExpress(&ptr->exp,2);
 		for (int i = 0; i < 2; i++) copyExpress(&ptr->exp[i],&arg->exp[i]);
 }
-void shareRefs(int sub, struct Valve *arg)
+void shareRefs(int sub)
 {
+	struct Valve *arg = &vlvs[sub];
 	struct Wrap *ptr = &wrap[sub];
 	// open pipe;
 		if (*arg->url) ptr->idx = shareExec(arg->url,arg->arg);
@@ -205,8 +207,9 @@ void shareRefs(int sub, struct Valve *arg)
 		if (typ != TYPEInt) ERROR();
 		refs[*datxIntz(0,dat)] += 1; free(dat);}
 }
-void shareBack(int sub, struct Valve *arg)
+void shareBack(int sub)
 {
+	struct Valve *arg = &vlvs[sub];
 	struct Wrap *ptr = &wrap[sub];
 	// add backrefs;
 		for (int i = 0; i < arg->num; i++) {
@@ -356,14 +359,14 @@ int main(int argc, char **argv)
 	int len = 0; note = 0; int idx = datxClr(0); hideType(argv[i],&len,TYPEValve,idx);
 	if (note == 0) {shareHide(&vlvs[args],argv[i]); args += 1;}}
 	// map destination names to Wrap subscripts; count variable names
-	for (int i = 0; i < args; i++) shareVals(i,&vlvs[i]);
+	for (int i = 0; i < args; i++) shareVals(i);
 	back = (int**)malloc(vals*sizeof(int*)); mask = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
 	for (int i = 0; i < vals; i++) {back[i] = 0; mask[i] = 0; refs[i] = 0;}
 	// count Wrap subscripts per variable name; convert per variable Wrap subscripts to pointers
-	for (int i = 0; i < args; i++) shareRefs(i,&vlvs[i]);
+	for (int i = 0; i < args; i++) shareRefs(i);
 	for (int i = 0; i < vals; i++) {back[i] = (int*)malloc(refs[i]*sizeof(int)); mask[i] = (int*)malloc(refs[i]*sizeof(int)); refs[i] = 0;}
 	// fill in Wrap subscripts in lists per variable
-	for (int i = 0; i < args; i++) shareBack(i,&vlvs[i]);
+	for (int i = 0; i < args; i++) shareBack(i);
 	// write constants to subsequent Wrap pipes
 	args = 0; for (int i = 1; i < argc; i++) {
 	int len = 0; note = 0; int idx = datxClr(0);
