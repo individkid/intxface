@@ -249,18 +249,18 @@ void shareCallback(void *key)
 	if (ptr->nxt == args) {ptr->nxt = wake; wake = sub;}
 	ptr->msk |= msk;}
 }
-void shareWrap(int sub)
+void shareWrap(int sub, int msk)
 {
 	struct Wrap *ptr = &wrap[sub];
-	if (ptr->msk == 0) { // read from pipe; put in @_
+	if (msk == 0) { // read from pipe; put in @_
 		loopType(ptr->typ,ptr->idx,datxClr(0));
 	    void *dat0 = 0; datxStr(&dat0,"_");
 	    void *dat1 = 0; datxGet(0,&dat1);
 	    datxInsert(dat0,dat1,ptr->typ);
 	    free(dat0); free(dat1);
-	} else { // put ptr->msk in @_
+	} else { // put msk in @_
 	    void *dat0 = 0; datxStr(&dat0,"_");
-	    void *dat1 = 0; datxInt(&dat1,ptr->msk);
+	    void *dat1 = 0; datxInt(&dat1,msk);
 	    datxInsert(dat0,dat1,ptr->typ);
 	    free(dat0); free(dat1);
 	}
@@ -379,14 +379,16 @@ int main(int argc, char **argv)
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	// list Wrap structs that depend upon changed variables
 	datxChanged(shareCallback);
-	while (1) {int sub = 0; int idx = 0;
+	while (1) {int sub = 0; int idx = 0; int msk = 0;
 	if (wake < args) { // walk through linked list
-	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args; wrap[sub].msk = 0;}
+	sub = wake; wake = wrap[sub].nxt; wrap[sub].nxt = args;
+	msk = wrap[sub].msk; wrap[sub].msk = 0;}
 	else {idx = waitRead(0,-1); // wait for pipe readable
 	if (idx == wrap[args].idx) { // special case for standard output
 	char *str = 0; readStr(&str,wrap[args].idx); printf("%s\n",str); free(str); break;}
+	// single threaded and variable callbacks are higher priority, so wake is args and msk is zero
 	sub = (int)(intptr_t)*userIdent(idx);}
 	// process from linked list or from readable pipe
-	shareWrap(sub);}
+	shareWrap(sub,msk);}
 	return 0;
 }
