@@ -352,8 +352,9 @@ int main(int argc, char **argv)
 	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
 	allocValve(&vlvs,args);
 	// hide Valve args
-	args = 0; for (int i = 1; i < argc; i++) {int len = 0; note = 0; int idx = datxClr(0);
-	hideType(argv[i],&len,TYPEValve,idx); if (note == 0) {shareHide(&vlvs[args],argv[i]); args += 1;}}
+	args = 0; for (int i = 1; i < argc; i++) {
+	int len = 0; note = 0; int idx = datxClr(0); hideType(argv[i],&len,TYPEValve,idx);
+	if (note == 0) {shareHide(&vlvs[args],argv[i]); args += 1;}}
 	// map destination names to Wrap subscripts; count variable names
 	for (int i = 0; i < args; i++) shareVals(i,&vlvs[i]);
 	back = (int**)malloc(vals*sizeof(int*)); mask = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
@@ -364,13 +365,12 @@ int main(int argc, char **argv)
 	// fill in Wrap subscripts in lists per variable
 	for (int i = 0; i < args; i++) shareBack(i,&vlvs[i]);
 	// write constants to subsequent Wrap pipes
-	args = 0; for (int i = 1; i < argc; i++) {int len = 0; note = 0; int idx = datxClr(0);
-    hideType(argv[i],&len,TYPEValve,idx); if (note == 0) args += 1;
-    else {int tmp = 0; note = 0;
-	hideType(argv[i],&tmp,wrap[args].typ,datxClr(0));
-	if (tmp > len) len = tmp;
-	if (note == 0) shareConst(wrap[args].typ,argv[i]);
-	else shareSyntax(len,argv[i]);}}
+	args = 0; for (int i = 1; i < argc; i++) {
+	int len = 0; note = 0; int idx = datxClr(0);
+    hideType(argv[i],&len,TYPEValve,idx);
+    if (note == 0) args += 1; else {
+    int tmp = 0; note = 0; hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
+	if (note == 0) shareConst(wrap[args].typ,argv[i]); else shareSyntax(len,argv[i]);}}
 	// list Wrap structs that depend upon changed variables
 	datxChanged(shareCallback);
 	for (int i = 1; i < argc; i++) free(argv[i]); free(argv);
