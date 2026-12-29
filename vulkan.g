@@ -349,7 +349,8 @@ layout (binding = 8) readonly buffer Decorates {
 layout (location = 0) out vec4 outColor;
 void fragmentColor()
 {
-    if (gl_FragCoord.x<=1) outColor = vec4(1.0,1.0,1.0,1.0);
+    if (fragTex == 3) outColor = vec4(0.0,0.0,0.0,0.0);
+    else if (gl_FragCoord.x<=1) outColor = vec4(1.0,1.0,1.0,1.0);
     else if (gl_FragCoord.y<=1) outColor = vec4(1.0,1.0,1.0,1.0);
     else if (gl_FragCoord.x>=inUni.buf.wid-1) outColor = vec4(1.0,1.0,1.0,1.0);
     else if (gl_FragCoord.y>=inUni.buf.hei-1) outColor = vec4(1.0,1.0,1.0,1.0);
@@ -359,6 +360,21 @@ void fragmentColor()
     else if (fragIdx+1!=inRel.buf[int(gl_FragCoord.x)+int(gl_FragCoord.y+2)*inUni.buf.wid]) outColor = vec4(1.0,1.0,1.0,1.0);
     else if (fragIdx+1!=inRel.buf[int(gl_FragCoord.x)+int(gl_FragCoord.y-2)*inUni.buf.wid]) outColor = vec4(1.0,1.0,1.0,1.0);
     else if (fragTex == 1) outColor = vec4(0.0,0.0,1.0,1.0);
+    // 1.00: 1,1,1
+    else if (fragTex == 2 && gl_FragCoord.z>0.90) outColor = vec4(1.0,(gl_FragCoord.z-0.90)/0.10,1.0,1.0);
+    // 0.90: 1,0,1
+    else if (fragTex == 2 && gl_FragCoord.z>0.74) outColor = vec4((gl_FragCoord.z-0.74)/0.16,0.0,1.0,1.0);
+    // 0.74: 0,0,1
+    else if (fragTex == 2 && gl_FragCoord.z>0.58) outColor = vec4(0.0,1.0-(gl_FragCoord.z-0.58)/0.16,1.0,1.0);
+    // 0.58: 0,1,1
+    else if (fragTex == 2 && gl_FragCoord.z>0.42) outColor = vec4(0.0,1.0,(gl_FragCoord.z-0.42)/0.16,1.0);
+    // 0.42: 0,1,0
+    else if (fragTex == 2 && gl_FragCoord.z>0.26) outColor = vec4(1.0-(gl_FragCoord.z-0.26)/0.16,1.0,0.0,1.0);
+    // 0.26: 1,1,0
+    else if (fragTex == 2 && gl_FragCoord.z>0.10) outColor = vec4(1.0,(gl_FragCoord.z-0.10)/0.16,0.0,1.0);
+    // 0.10: 1,0,0
+    else if (fragTex == 2 && gl_FragCoord.z>0.10) outColor = vec4(gl_FragCoord.z/0.10,0.0,0.0,1.0);
+    // 0.00: 0,0,0
     else outColor = texture(texSampler, fragOrd.xy);
 }
 #endif
