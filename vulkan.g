@@ -373,7 +373,7 @@ void fragmentColor()
     // 0.26: 1,1,0
     else if (fragTex == 2 && gl_FragCoord.z>0.10) outColor = vec4(1.0,(gl_FragCoord.z-0.10)/0.16,0.0,1.0);
     // 0.10: 1,0,0
-    else if (fragTex == 2 && gl_FragCoord.z>0.10) outColor = vec4(gl_FragCoord.z/0.10,0.0,0.0,1.0);
+    else if (fragTex == 2) outColor = vec4(gl_FragCoord.z/0.10,0.0,0.0,1.0);
     // 0.00: 0,0,0
     else outColor = texture(texSampler, fragOrd.xy);
 }
