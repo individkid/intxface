@@ -33,7 +33,7 @@ int vals = 0; // number of values in expressions
 int wake = 0; // first to process before waiting for readable pipe
 int nxts = 0; // for writing constants to
 void *peek = 0;
-const char *err1 = "ERROR: invalid Valve format";
+const char *err1 = "ERROR: invalid write destination subscript";
 const char *err2 = "ERROR: invalid type of write to pipe";
 const char *err3 = "ERROR: argument after constant must have proper typ";
 const char *err4 = "ERROR: hide type should be Valve";
@@ -60,23 +60,23 @@ int shareExec(const char *exe, struct Argument *arg)
 }
 void shareWrite(const char *str, int wfd)
 {
-    struct Express **exp = 0;
-    int dim = sugarHide(&exp,str);
-    for (int i = 0; i < dim; i++) {
-    writeExpress(exp[i],wfd);
-    freeExpress(exp[i]);
-    allocExpress(&exp[i],0); exp[i] = 0;}
-    free(exp);
+	struct Express **exp = 0;
+	int dim = sugarHide(&exp,str);
+	for (int i = 0; i < dim; i++) {
+	writeExpress(exp[i],wfd);
+	freeExpress(exp[i]);
+	allocExpress(&exp[i],0); exp[i] = 0;}
+	free(exp);
 }
 void shareSide(const char *str)
 {
-    struct Express **exp = 0;
-    int dim = sugarHide(&exp,str);
-    for (int i = 0; i < dim; i++) {
-    void *dat = 0; int typ = datxEval(&dat,exp[i],-1); free(dat);
-    freeExpress(exp[i]);
-    allocExpress(&exp[i],0); exp[i] = 0;}
-    free(exp);
+	struct Express **exp = 0;
+	int dim = sugarHide(&exp,str);
+	for (int i = 0; i < dim; i++) {
+	void *dat = 0; int typ = datxEval(&dat,exp[i],-1); free(dat);
+	freeExpress(exp[i]);
+	allocExpress(&exp[i],0); exp[i] = 0;}
+	free(exp);
 }
 void shareHash(int val, int wfd)
 {
@@ -258,39 +258,36 @@ void shareCallback(void *key)
 void shareWrap(int sub, int msk)
 {
 	struct Wrap *ptr = &wrap[sub];
-	if (msk == 0) { // read from pipe; put in ptr->str
-		loopType(ptr->typ,ptr->idx,datxClr(0));
-	    void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
-	    void *dat1 = 0; datxGet(0,&dat1);
-	    datxInsert(dat0,dat1,ptr->typ);
-	    free(dat0); free(dat1);
-	} else { // put msk in ptr->str
-	    void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
-	    void *dat1 = 0; datxInt(&dat1,msk);
-	    datxInsert(dat0,dat1,ptr->typ);
-	    free(dat0); free(dat1);
-	}
+	if (msk == 0) // read from pipe; put in ptr->str
+		{loopType(ptr->typ,ptr->idx,datxClr(0));
+		void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
+		void *dat1 = 0; datxGet(0,&dat1);
+		datxInsert(dat0,dat1,ptr->typ);
+		free(dat0); free(dat1);}
+	else // put msk in ptr->str
+		{void *dat0 = 0; datxStr(&dat0,(*ptr->str?ptr->str:"_"));
+		void *dat1 = 0; datxInt(&dat1,msk);
+		datxInsert(dat0,dat1,ptr->typ);
+		free(dat0); free(dat1);}
 	// evaluate for how many to write
 		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[0],TYPEInt);
 		if (typ != TYPEInt) ERROR();
 		int siz = *datxIntz(0,dat); free(dat);
-	for (int i = 0; i < siz; i++) {
+	for (int i = 0; i < siz; i++) {int idx;
 	// set loop index into @_
-	    void *dat0 = 0; datxStr(&dat0,"_");
-	    void *dat1 = 0; datxInt(&dat1,i);
-	    datxInsert(dat0,dat1,TYPEInt);
-	    free(dat0); free(dat1);
+		{void *dat0 = 0; datxStr(&dat0,"_");
+		void *dat1 = 0; datxInt(&dat1,i);
+		datxInsert(dat0,dat1,TYPEInt);
+		free(dat0); free(dat1);}
 	// evaluate for which pipe to write to
-		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[1],TYPEInt);
+		{void *dat = 0; int typ = datxEval(&dat,&ptr->exp[1],TYPEInt);
 		if (typ != TYPEInt) ERROR();
-		int idx = *datxIntz(0,dat); free(dat);
-		if (idx >= ptr->siz) ERROR();
-	// if valid pipe index, evaluate for what to write
-		if (idx >= 0) {
-		void *dat = 0; int typ = datxEval(&dat,&ptr->exp[2],-1);
-		if (typ != ptr->dst[idx]->typ) {fprintf(stderr,"%s\n",err2); exit(-1);}
-		loopType(ptr->dst[idx]->typ,datxPut(0,dat),ptr->dst[idx]->idx); free(dat);}
-	}
+		idx = *datxIntz(0,dat); free(dat);
+		if (idx < 0 || idx >= ptr->siz) {fprintf(stderr,"%s\n",err1); exit(-1);}}
+	// evaluate for what to write
+		{void *dat = 0; int typ = datxEval(&dat,&ptr->exp[2],-1);
+		if (typ != ptr->dst[idx]->typ || ptr->dst[idx]->typ < 0) {fprintf(stderr,"%s\n",err2); exit(-1);}
+		loopType(ptr->dst[idx]->typ,datxPut(0,dat),ptr->dst[idx]->idx); free(dat);}}
 }
 
 void shareAppend(char ***buf, int *tot, int siz)
@@ -344,13 +341,13 @@ void shareArgv(int *argc, char ***argv)
 }
 void shareSugar(const char *str)
 {
-    struct Express **exp = 0;
-    int dim = sugarHide(&exp,str);
-    for (int i = 0; i < dim; i++) {
-    void *dat = 0; int typ = datxEval(&dat,exp[i],-1); free(dat);
-    freeExpress(exp[i]);
-    allocExpress(&exp[i],0); exp[i] = 0;}
-    free(exp);
+	struct Express **exp = 0;
+	int dim = sugarHide(&exp,str);
+	for (int i = 0; i < dim; i++) {
+	void *dat = 0; int typ = datxEval(&dat,exp[i],-1); free(dat);
+	freeExpress(exp[i]);
+	allocExpress(&exp[i],0); exp[i] = 0;}
+	free(exp);
 }
 
 int main(int argc, char **argv)
@@ -361,13 +358,13 @@ int main(int argc, char **argv)
 	noteFunc(shareNote); datxSingle(); datxPrefix("V");
 	shareStdin(&argc,&argv);
 	shareArgv(&argc,&argv);
-    for (int i = 1; i < argc; i++) {
-    sugarRepl(&argv[i],'$'); // replace $() by Express
-    sugarEval(shareSugar,argv[i],'!'); // evaluate !() in the embedding
-    sugarFilt(&argv[i],'!');} // filter out !() before hide and process below
-    // count Valve args
-    for (int i = 1; i < argc; i++) {int len = 0; note = 0; int idx = datxClr(0);
-    hideType(argv[i],&len,TYPEValve,idx); if (note == 0) args += 1;}
+	for (int i = 1; i < argc; i++) {
+	sugarRepl(&argv[i],'$'); // replace $() by Express
+	sugarEval(shareSugar,argv[i],'!'); // evaluate !() in the embedding
+	sugarFilt(&argv[i],'!');} // filter out !() before hide and process below
+	// count Valve args
+	for (int i = 1; i < argc; i++) {int len = 0; note = 0; int idx = datxClr(0);
+	hideType(argv[i],&len,TYPEValve,idx); if (note == 0) args += 1;}
 	wrap = (struct Wrap*)malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
 	wrap[args].typ = TYPEStr; wrap[args].idx = openPipe(); *userIdent(wrap[args].idx) = (void*)(intptr_t)args;
 	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
@@ -388,9 +385,9 @@ int main(int argc, char **argv)
 	// write constants to subsequent Wrap pipes
 	args = 0; for (int i = 1; i < argc; i++) {
 	int len = 0; note = 0; int idx = datxClr(0);
-    hideType(argv[i],&len,TYPEValve,idx);
-    if (note == 0) args += 1; else {
-    int tmp = 0; note = 0; hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
+	hideType(argv[i],&len,TYPEValve,idx);
+	if (note == 0) args += 1; else {
+	int tmp = 0; note = 0; hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
 	if (note == 0) shareConst(wrap[args].typ,argv[i]); else shareSyntax(len,argv[i]);}}
 	for (int i = 1; i < argc; i++) free(argv[i]); free(argv);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
