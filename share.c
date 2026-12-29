@@ -13,7 +13,6 @@
 #include <ctype.h>
 #include <limits.h>
 
-int note = 0;
 struct Valve *vlvs = 0;
 struct Wrap {
 	int nxt; // next if this is on wake list
@@ -42,10 +41,6 @@ void shareExit(int sig)
 {
 	int stat = 0; pid_t pid = wait(&stat);
 	if (pid != -1 && WIFEXITED(stat) && WEXITSTATUS(stat) != 0) exit(-1);
-}
-void shareNote(int idx)
-{
-	note = 1;
 }
 int shareExec(const char *exe, struct Argument *arg)
 {
@@ -227,8 +222,8 @@ void shareBack(int sub)
 }
 void shareConst(int typ, const char *str)
 {
-	int len = 0; hideType(str,&len,wrap[nxts].typ,wrap[nxts].idx);
-	if (note != 0) {fprintf(stderr,"%s\n",err3); exit(-1);}
+	int len = 0; int note = hideType(str,&len,wrap[nxts].typ,wrap[nxts].idx);
+	if (!note) {fprintf(stderr,"%s\n",err3); exit(-1);}
 }
 void shareSyntax(int len, const char *str)
 {
@@ -355,7 +350,7 @@ int main(int argc, char **argv)
 	struct sigaction act;
 	act.sa_handler = shareExit;
 	if (sigaction(SIGCHLD,&act,0) < 0) ERROR();
-	noteFunc(shareNote); datxSingle(); datxPrefix("V");
+	datxSingle(); datxPrefix("V");
 	shareStdin(&argc,&argv);
 	shareArgv(&argc,&argv);
 	for (int i = 1; i < argc; i++) {
@@ -363,16 +358,16 @@ int main(int argc, char **argv)
 	sugarEval(shareSugar,argv[i],'!'); // evaluate !() in the embedding
 	sugarFilt(&argv[i],'!');} // filter out !() before hide and process below
 	// count Valve args
-	for (int i = 1; i < argc; i++) {int len = 0; note = 0; int idx = datxClr(0);
-	hideType(argv[i],&len,TYPEValve,idx); if (note == 0) args += 1;}
+	for (int i = 1; i < argc; i++) {int len = 0; int idx = datxClr(0);
+	int note = hideType(argv[i],&len,TYPEValve,idx); if (note) args += 1;}
 	wrap = (struct Wrap*)malloc((args+1)*sizeof(struct Wrap)); memset(wrap,0,(args+1)*sizeof(struct Wrap));
 	wrap[args].typ = TYPEStr; wrap[args].idx = openPipe(); *userIdent(wrap[args].idx) = (void*)(intptr_t)args;
 	void *dat0 = 0; datxInt(&dat0,args); datxInserts("P","_",dat0,TYPEInt); free(dat0);
 	allocValve(&vlvs,args);
 	// hide Valve args
 	args = 0; for (int i = 1; i < argc; i++) {
-	int len = 0; note = 0; int idx = datxClr(0); hideType(argv[i],&len,TYPEValve,idx);
-	if (note == 0) {shareHide(&vlvs[args],argv[i]); args += 1;}}
+	int len = 0; int idx = datxClr(0); int note = hideType(argv[i],&len,TYPEValve,idx);
+	if (note) {shareHide(&vlvs[args],argv[i]); args += 1;}}
 	// map destination names to Wrap subscripts; count variable names
 	for (int i = 0; i < args; i++) shareVals(i);
 	back = (int**)malloc(vals*sizeof(int*)); mask = (int**)malloc(vals*sizeof(int*)); refs = (int*)malloc(vals*sizeof(int));
@@ -384,11 +379,11 @@ int main(int argc, char **argv)
 	for (int i = 0; i < args; i++) shareBack(i);
 	// write constants to subsequent Wrap pipes
 	args = 0; for (int i = 1; i < argc; i++) {
-	int len = 0; note = 0; int idx = datxClr(0);
-	hideType(argv[i],&len,TYPEValve,idx);
-	if (note == 0) args += 1; else {
-	int tmp = 0; note = 0; hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
-	if (note == 0) shareConst(wrap[args].typ,argv[i]); else shareSyntax(len,argv[i]);}}
+	int len = 0; int idx = datxClr(0);
+	int note = hideType(argv[i],&len,TYPEValve,idx);
+	if (note) args += 1; else {
+	int tmp = 0; int note = hideType(argv[i],&tmp,wrap[args].typ,datxClr(0)); if (tmp > len) len = tmp;
+	if (note) shareConst(wrap[args].typ,argv[i]); else shareSyntax(len,argv[i]);}}
 	for (int i = 1; i < argc; i++) free(argv[i]); free(argv);
 	wake = args; for (int i = 0; i < args; i++) wrap[i].nxt = args;
 	// list Wrap structs that depend upon changed variables

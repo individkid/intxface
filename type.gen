@@ -512,8 +512,10 @@ Operate = { -- little language expressions
 	"ExtOp", -- fields from struct
 	"TimOp", -- time since process start
 	"CstOp", -- cast first to indicated
+	"TstOp", -- check if cast would work
 	"ExpOp", -- evaluate as indicated
 	"TypOp", -- indicate type of given
+	"IdtOp", -- identify type from string
 	"ImmOp", -- built in value
 	"IntOp", -- ImmOp sugar
 	"StrOp", -- ImmOp sugar
@@ -2289,7 +2291,7 @@ Irrex = { -- permutation of permutations
 }
 Express = { -- simple expression
 	{"opr","Operate",{},""},
-	{"opa","Express",{["opr"]={["AddOp"]=true,["SubOp"]=true,["MulOp"]=true,["DivOp"]=true,["RemOp"]=true,["CstOp"]=true,["ExpOp"]=true}},2},
+	{"opa","Express",{["opr"]={["AddOp"]=true,["SubOp"]=true,["MulOp"]=true,["DivOp"]=true,["RemOp"]=true,["CstOp"]=true,["TstOp"]=true,["ExpOp"]=true}},2},
 	{"bit","Bitwise",{["opr"]={["BitOp"]=true}},{}},
 	{"opb","Express",{["opr"]={["BitOp"]=true}},2},
 	{"cmp","Compare",{["opr"]={["CmpOp"]=true}},{}},
@@ -2302,7 +2304,7 @@ Express = { -- simple expression
 	{"cfg","Configure",{["opr"]={["RetOp"]=true}},{}},
 	{"cgs","Configure",{["opr"]={["SetOp"]=true,["WosOp"]=true,["WocOp"]=true,["RawOp"]=true}},{}},
 	{"set","Express",{["opr"]={["SetOp"]=true,["WosOp"]=true,["WocOp"]=true,["RawOp"]=true}},1},
-	{"key","Str",{["opr"]={["ValOp"]=true,["RexOp"]=true,["IrxOp"]=true,["StrOp"]=true}},{}},
+	{"key","Str",{["opr"]={["ValOp"]=true,["RexOp"]=true,["IrxOp"]=true,["StrOp"]=true,["IdtOp"]=true}},{}},
 	{"lhs","Str",{["opr"]={["SavOp"]=true}},{}},
 	{"rhs","Express",{["opr"]={["SavOp"]=true}},1},
 	{"put","Express",{["opr"]={["SrcOp"]=true,["ImmOp"]=true,["TypOp"]=true}},1},

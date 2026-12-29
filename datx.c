@@ -870,14 +870,31 @@ int datxEval(void **dat, struct Express *exp, int typ)
 		typ0 = datxEval(&dat0,&exp->opa[0],typ0);
 		typ1 = datxEval(&dat1,&exp->opa[1],typ1);
 		if (typ1 != TYPEInt) ERROR(); typ1 = *datxIntz(0,dat1);
-		if (typ0 == TYPEOld && typ1 == TYPEScalar){
+		if (typ0 != TYPEStr && typ != -1 && typ != typ1) ERROR();
+		if (typ0 == typ1 && typ != -1 && typ != typ1) ERROR();
+		if (typ0 == typ1) {assignDat(dat,dat0); typ = typ1;}
+		else if (typ0 == TYPEOld && typ1 == TYPEScalar){
 		struct Scalar val; val.val[0] = *datxOldz(0,dat0); datxScalar(dat,&val); typ = TYPEScalar;}
 		else if (typ0 == TYPEScalar && typ1 == TYPEOld) {
 		struct Scalar val; datxScalarz(&val,0,dat0); datxOld(dat,val.val[0]); typ = TYPEOld;}
+		else if (typ0 == TYPEStr) {
+		int idx = datxClr(0); int len = 0;
+		if (hideType(datxChrz(0,dat0),&len,typ1,idx) != 0) ERROR();
+		datxGet(0,dat); typ = typ1;}
+		else if (typ1 == TYPEStr) {
+		char *str = 0; showType(&str,typ0,datxPut(0,dat0));
+		datxStr(dat,str); free(str); typ = typ1;}
 		else switch (typ0) {default: ERROR();
 		FOREACH_BASIC(CAST_BASIC)
 		FOREACH_ENUM(CAST_ENUM)}
 		free(dat0); free(dat1);} break;
+	case (TstOp): {
+		void *dat0 = 0; int typ0 = datxEval(&dat0,&exp->opa[0],-1);
+		void *dat1 = 0; int typ1 = datxEval(&dat1,&exp->opa[1],-1);
+		if (typ1 != TYPEInt) ERROR(); typ1 = *datxIntz(0,dat1);
+		int len = 0; int note = hideType(datxChrz(0,dat0),&len,typ1,datxClr(0));
+		if (typ == -1) typ = TYPEInt; if (typ != TYPEInt) ERROR();
+		datxInt(dat,note); free(dat0); free(dat1);}
 	case (ExpOp): {
 		int typ0 = -1; void *dat1 = 0; int typ1 = -1;
 		typ1 = datxEval(&dat1,&exp->opa[1],typ1);
@@ -889,6 +906,11 @@ int datxEval(void **dat, struct Express *exp, int typ)
 		void *dat0 = 0; int typ0 = datxEval(&dat0,exp->put,-1);
 		if (typ == -1) typ = TYPEInt; if (typ != TYPEInt) ERROR();
 		datxInt(dat,typ0); free(dat0);} break;
+	case (IdtOp): {
+		void *dat0 = 0; int typ0 = datxEval(&dat0,exp->put,TYPEStr);
+		if (typ0 != TYPEStr) ERROR();
+		if (typ == -1) typ = TYPEInt; if (typ != TYPEInt) ERROR();
+		datxInt(dat,identType(datxChrz(0,dat0))); free(dat0);} break;
 	case (ImmOp): {
 		void *dat0 = 0; int typ0 = datxEval(&dat0,exp->put,-1);
 		if (typ0 == TYPEStr) {
