@@ -399,6 +399,7 @@ Action = { -- what input does
 	"Subtractive", -- remove regions
 	"Dispersive", -- color divided facet
 	"Operative", -- send pierce points
+	"Terminate", -- terminate gracefully
 }
 Scope = { -- which primitives to transform
 	"Inject", -- single primitive
