@@ -475,7 +475,8 @@ Emerge = { -- topology state
 	"Duals", -- Nested -- [[[Boundary]]] -- per region
 	"Coins", -- Listed -- [[Boundary]] -- per vertex
 	"Facets", -- Listed -- [[Vertex]] -- per facet
-	"Subsets", -- Int -- [Bool] -- per region
+	"Subsets", -- Int -- [Region] -- per polytope
+	"Members", -- Int -- [Bool] -- per region
 	"Opaques", -- Int -- [Bool] -- per facet
 }
 Result = { -- function to apply
@@ -2573,7 +2574,7 @@ Change = { -- topology changes
 	{"mod","Modify",{["cfg"]={["Forms"]=true}},"siz"},
 	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true}},"siz"},
 	{"lst","Listed",{["cfg"]={["Coins"]=true,["Facets"]=true}},"siz"},
-	{"num","Int",{["cfg"]={["Subsets"]=true,["Opaques"]=true}},"siz"},
+	{"num","Int",{["cfg"]={["Subsets"]=true,["Members"]=true,["Opaques"]=true}},"siz"},
 }
 Argument = { -- commandline argument
 	{"typ","Program",{},""}, -- tag

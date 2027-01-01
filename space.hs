@@ -30,9 +30,9 @@ stateToDimension :: State -> Int
 stateToDimension (Symbolic (Dimension n) _ _) = n
 stateToDimension (Numerical (Dimension n) _ _) = n
 
-stateToPolytopes :: State -> [Region]
-stateToPolytopes (Symbolic _ p _) = p
-stateToPolytopes (Numerical _ p _) = p
+stateToSubset :: State -> [Region]
+stateToSubset (Symbolic _ p _) = p
+stateToSubset (Numerical _ p _) = p
 
 -- space accessors
 stateToBoundaries :: State -> [Boundary]
@@ -57,8 +57,8 @@ stateToVertexMap s = Map.fromList (zip (stateToVertices s) (iterate (1+) 0))
 stateToFacetMap :: State -> Map.Map [Vertec] Int
 stateToFacetMap s = Map.fromList (zip (stateToFacets s) (iterate (1+) 0))
 
-stateToPolytopeSet :: State -> Set.Set Region
-stateToPolytopeSet s = Set.fromList (stateToPolytopes s)
+stateToMemberSet :: State -> Set.Set Region
+stateToMemberSet s = Set.fromList (stateToSubset s)
 
 stateToPlanezMap :: State -> Map.Map Int Table
 stateToPlanezMap s = Map.fromList (zip (iterate (1+) 0) (stateToPlanes s))
@@ -84,8 +84,8 @@ stateToVertex s k = (stateToVertexMap s) Map.! k
 stateToFacet :: State -> [Vertec] -> Int
 stateToFacet s k = (stateToFacetMap s) Map.! k
 
-stateToPolytope :: State -> Region -> Bool
-stateToPolytope s k = elem k (stateToPolytopeSet s)
+stateToMember :: State -> Region -> Bool
+stateToMember s k = elem k (stateToMemberSet s)
 
 stateToPlanez :: State -> Int -> Table
 stateToPlanez s k = (stateToPlanezMap s) Map.! k
@@ -144,8 +144,8 @@ stateToFacetsG b v = (v +\ b) == b
 stateToFacetsH :: [[Boundary]] -> [Boundary] -> Bool
 stateToFacetsH w v = not (any (v ==) w)
 
-stateToSubsets :: State -> [Bool]
-stateToSubsets s = map (\x -> stateToPolytope s x) (stateToRegions s)
+stateToMembers :: State -> [Bool]
+stateToMembers s = map (\x -> stateToMember s x) (stateToRegions s)
 
 stateToOpaques :: State -> [Bool]
 stateToOpaques s = map (\x -> stateToOpaquesF (stateToSpace s) (map (\(Vertec y) -> stateToVertexz s y) x)) (stateToFacets s)
@@ -182,7 +182,8 @@ mainG g fdx state = do
 --	"Duals", -- Nested -- [[[Boundary]]] -- per region
 --	"Coins", -- Listed -- [[Boundary]] -- per vertex
 --	"Facets", -- Listed -- [[Vertec]] -- per facet
---	"Subsets", -- Int -- [Bool] -- per region
+--	"Subsets", -- Int -- [Region] -- per polytope
+--	"Members", -- Int -- [Bool] -- per region
 --	"Opaques", -- Int -- [Bool] -- per facet
 --}
 
@@ -208,39 +209,57 @@ mainG g fdx state = do
 --	{"mod","Modify",{["cfg"]={["Forms"]=true}},"siz"},
 --	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true}},"siz"},
 --	{"lst","Listed",{["cfg"]={["Coins"]=true,["Facets"]=true}},"siz"},
---	{"num","Int",{["cfg"]={["Subsets"]=true,["Opaques"]=true}},"siz"},
+--	{"num","Int",{["cfg"]={["Subsets"]=true,["Members"]=true,["Opaques"]=true}},"siz"},
 --}
 
 mainH :: RandomGen g => g -> Int -> State -> Change -> IO ()
 mainH g fdx s (Change (ChangeA1 Type.Emerges Type.Torand idx siz) ChangeA5Bs) = let
- dim = stateToDimension s
- planes = stateToPlanes s
- lim = length planes
- tak = if idx < lim then idx else lim
- len = siz - tak
- pre = take tak planes
- (aft,h) = randomPlanes g dim len
- rand = pre `append` aft
- src = spaceToPlace (stateToSpace s)
- dst = spaceToPlace (spaceFromPlanes dim rand)
- poly = stateToPolytopes s
- regs = mainI src dst poly
- in mainG h fdx (Numerical (Dimension dim) regs rand)
+ (mid,h) = randomPlanes g (stateToDimension s) siz
+ in mainI h fdx s idx siz mid
 mainH g fdx s (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
+ mid = map (\(Augment (AugmentA1 n p)) -> (Dimension n, Matrix.fromList (map GHC.float2Double p))) val
+ in mainI g fdx s idx siz mid
+mainH g fdx (Numerical d r s) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) =
+ mainG g fdx (Numerical d (map Region val) s)
+mainH g fdx (Symbolic d r s) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) =
+ mainG g fdx (Symbolic d (map Region val) s)
+mainH g fdx s (Change (ChangeA1 Type.Points Type.Toall 0 0) (ChangeA5B6 [])) = let
+ points = stateToPoints s
+ doubles = map Matrix.toList points
+ floats = map2 GHC.double2Float doubles
+ numbers = map (\x -> Number (NumberA1 x)) floats
+ change = Change (ChangeA1 Type.Points Type.Toresp 0 (length numbers)) (ChangeA5B6 numbers)
+ in writeChange change fdx >> mainG g fdx s
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toall 0 0) (ChangeA5B9 [])) = let
+ facets = stateToFacets s
+ numbers = map2 (\(Vertec x) -> x) facets
+ listeds = map (\x -> Listed (ListedA1 x)) numbers
+ change = Change (ChangeA1 Type.Facets Type.Toresp 0 (length listeds)) (ChangeA5B9 listeds)
+ in writeChange change fdx >> mainG g fdx s
+mainH g fdx s (Change (ChangeA1 Type.Members Type.Toall 0 0) (ChangeA5B10 [])) = let
+ members = stateToMembers s
+ numbers = map (\x -> if x then 1 else 0) members
+ change = Change (ChangeA1 Type.Members Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
+ in writeChange change fdx >> mainG g fdx s
+mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toall 0 0) (ChangeA5B10 [])) = let
+ opaques = stateToOpaques s
+ numbers = map (\x -> if x then 1 else 0) opaques
+ change = Change (ChangeA1 Type.Opaques Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
+ in writeChange change fdx >> mainG g fdx s
+mainH _ _ _ _ = return ()
+
+mainI :: RandomGen g => g -> Int -> State -> Int -> Int -> [Table] -> IO ()
+mainI g fdx s idx siz mid = let
  dim = stateToDimension s
  planes = stateToPlanes s
- lim = length planes
- tak = if idx < lim then idx else lim
- pre = take tak planes
- mid = map (\(Augment (AugmentA1 n p)) -> (Dimension n, Matrix.fromList (map GHC.float2Double p))) val
- aft = drop (tak + (length val)) planes
+ pre = take idx planes
+ aft = drop (idx + (length mid)) planes
  repl = pre `append` mid `append` aft
  src = spaceToPlace (stateToSpace s)
  dst = spaceToPlace (spaceFromPlanes dim repl)
- poly = stateToPolytopes s
- regs = mainI src dst poly
+ poly = stateToSubset s
+ regs = mainJ src dst poly
  in mainG g fdx (Numerical (Dimension dim) regs repl)
-mainH _ _ _ _ = return ()
 
-mainI :: Place -> Place -> [Region] -> [Region]
-mainI = undefined -- somehow use takeRegions
+mainJ :: Place -> Place -> [Region] -> [Region]
+mainJ s t r = takeRegions (map (\(b,c) -> (b, map (r+\) c)) s) t
