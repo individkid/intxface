@@ -480,8 +480,8 @@ Emerge = { -- topology state
 	"Opaques", -- Int -- [Bool] -- per facet
 }
 Result = { -- function to apply
-	"Torand", -- randomize elements
-	"Towrite", -- overwrite given element
+	"Torand", -- randomize planes; idx size indicate Plane range to overwrite
+	"Towrite", -- overwrite given element; idx siz indicate range to overwrite; applies to Planes Subsets
 	"Toread", -- request for response
 	"Toresp", -- response to request
 	"Toadd", -- respond with changes; ignores idx siz; applies to Facets; multiple Toresp applied to Opaques

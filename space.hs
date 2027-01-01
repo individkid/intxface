@@ -11,6 +11,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Numeric.LinearAlgebra.Data as Matrix
 import qualified GHC.Float as GHC
+import qualified Data.List as List
 
 data State = Numerical Dimension [Region] [Table] | Symbolic Dimension [Region] Space
 
@@ -42,7 +43,12 @@ stateToRegions :: State -> [Region]
 stateToRegions s = regionsOfSpace (stateToSpace s)
 
 stateToVertices :: State -> [[Boundary]]
-stateToVertices s = verticesOfBoundaries (stateToDimension s) (stateToBoundaries s)
+-- vertices are ordered by last boundary first, so adding a new boundary adds to end of vertex list
+stateToVertices s = let
+ rev = verticesOfBoundaries (stateToDimension s) (stateToBoundaries s)
+ in List.sortBy stateToVerticesF rev
+stateToVerticesF :: [Boundary] -> [Boundary] -> Ordering
+stateToVerticesF u v = compare (reverse u) (reverse v)
 
 -- mapped accessors
 stateToPlaneMap :: State -> Map.Map Table Int
@@ -55,6 +61,12 @@ stateToVertexMap :: State -> Map.Map [Boundary] Int
 stateToVertexMap s = Map.fromList (zip (stateToVertices s) (iterate (1+) 0))
 
 stateToFacetMap :: State -> Map.Map [Vertec] Int
+-- with new vertices from new boundary added to end,
+-- new facets are added to end also,
+-- because stateToFacets is depth first with fixed number of facets per vertex.
+-- existing facets will not change,
+-- because new vertices will never be the smallest ones.
+-- TODO check these assumptions by making them.
 stateToFacetMap s = Map.fromList (zip (stateToFacets s) (iterate (1+) 0))
 
 stateToMemberSet :: State -> Set.Set Region
@@ -134,7 +146,8 @@ stateToFacetsK s (Vertec v) = let
  bounds = stateToVertexz s v
  space = stateToSpace s
  in attachedRegions bounds space
-stateToFacetsF :: State -> [Vertec] -> [Boundary] -> Region -> Vertec -- extend boundaries to smallest other corner vertex
+stateToFacetsF :: State -> [Vertec] -> [Boundary] -> Region -> Vertec
+-- extend boundaries to smallest other corner vertex
 -- assume vertices are corners of region, boundaries are attached to region, and vertices are on boundaries
 -- for example in 3 dimensions, 0 vertices 3 boundaries, there is one and only one vertex
 -- for example in 3 dimensions, 1 vertex 2 boundaries, there is one and only one other corner of the region
@@ -159,7 +172,6 @@ stateToMembers s = map (\x -> stateToMember s x) (stateToRegions s)
 stateToOpaques :: State -> [Bool]
 stateToOpaques s = map (stateToOpaquesF s) (stateToFacets s)
 stateToOpaquesF :: State -> [Vertec] -> Bool
--- whether regions attached to all the boundaries are neighbors wrt shared boundary
 stateToOpaquesF s w = let
  [left,right] = stateToFacetsJ s w
  in (stateToMember s left) /= (stateToMember s right)
@@ -184,44 +196,6 @@ mainG g fdx state = do
  val <- readIORef str
  putStrLn val
  mainH g fdx state change
-
---Emerge = { -- topology state
---	"Planes", -- Augment -- [Table] -- per boundary
---	"Points", -- Number -- [Point] -- per vertex
---	"Forms", -- Modify -- [[Double]] -- per boundary
---	"Halfs", -- Nested -- [[[Region]]] -- per boundary
---	"Duals", -- Nested -- [[[Boundary]]] -- per region
---	"Coins", -- Listed -- [[Boundary]] -- per vertex
---	"Facets", -- Listed -- [[Vertec]] -- per facet
---	"Subsets", -- Int -- [Region] -- per polytope
---	"Members", -- Int -- [Bool] -- per region
---	"Opaques", -- Int -- [Bool] -- per facet
---}
-
---Result = { -- function to apply
---	"Torand", -- randomize elements
---	"Towrite", -- overwrite given element
---	"Toread", -- request for response
---	"Toresp", -- response to request
---	"Toadd", -- respond with changes
---	"Tosub", -- respond with changes
---	"Tofine", -- respond with changes
---	"Toform", -- respond with changes
---	"Toall", -- respond with all
---}
-
---Change = { -- topology changes
---	{"cfg","Emerge",{},{}},
---	{"vld","Result",{},{}},
---	{"idx","Int",{},{}},
---	{"siz","Int",{},{}},
---	{"vec","Augment",{["cfg"]={["Planes"]=true}},"siz"},
---	{"pnt","Number",{["cfg"]={["Points"]=true}},"siz"},
---	{"mod","Modify",{["cfg"]={["Forms"]=true}},"siz"},
---	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true}},"siz"},
---	{"lst","Listed",{["cfg"]={["Coins"]=true,["Facets"]=true}},"siz"},
---	{"num","Int",{["cfg"]={["Subsets"]=true,["Members"]=true,["Opaques"]=true}},"siz"},
---}
 
 mainH :: RandomGen g => g -> Int -> State -> Change -> IO ()
 mainH g fdx s (Change (ChangeA1 Type.Emerges Type.Torand idx siz) ChangeA5Bs) = let
@@ -257,10 +231,14 @@ mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toall 0 0) (ChangeA5B10 [])) =
  numbers = map (\x -> if x then 1 else 0) opaques
  change = Change (ChangeA1 Type.Opaques Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
  in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toadd 0 siz) (ChangeA5B9 listeds)) =
- mainJ g fdx s listeds (Naive.++)
-mainH g fdx s (Change (ChangeA1 Type.Facets Type.Tosub 0 siz) (ChangeA5B9 listeds)) =
- mainJ g fdx s listeds (Naive.\\)
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toadd 0 siz) (ChangeA5B9 listeds)) = let
+ space = mainJ s listeds (Naive.++)
+ changes = concatMap (mainK s space) [False,True]
+ in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Tosub 0 siz) (ChangeA5B9 listeds)) = let
+ space = mainJ s listeds (Naive.\\)
+ changes = concatMap (mainK s space) [False,True]
+ in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
 mainH _ _ _ _ = return ()
 
 mainI :: RandomGen g => g -> Int -> State -> Int -> Int -> [Table] -> IO ()
@@ -276,13 +254,21 @@ mainI g fdx s idx siz mid = let
  regs = takeRegions (map (\(b,c) -> (b, map (poly+\) c)) src) dst
  in mainG g fdx (Numerical (Dimension dim) regs repl)
 
-mainJ :: RandomGen g => g -> Int -> State -> [Listed] -> ([Region] -> [Region] -> [Region]) -> IO ()
-mainJ g fdx s listeds f = let
+mainJ :: State -> [Listed] -> ([Region] -> [Region] -> [Region]) -> State
+mainJ s listeds f = let
  numbers = map (\(Listed (ListedA1 x)) -> x) listeds
  vertecs = map2 Vertec numbers
  indices = map (stateToFacet s) vertecs
  facets = map Facet indices
  regions = f (stateToSubset s) (concatMap (stateToAttached s) facets)
- state = case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
- in mainG g fdx state -- TODO do writeChange for Type.Opaques that changes
+ in case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
 
+mainK :: State -> State -> Bool -> [Change]
+mainK s t a = let
+ fun = if a then (\(y,z) -> z && (not y)) else (\(y,z) -> y && (not z))
+ num = if a then 1 else 0
+ left = stateToOpaques s
+ right = stateToOpaques t
+ pairs :: [(Int,(Bool,Bool))] = zip (iterate (1+) 0) (zip left right)
+ indices = map fst (filter (\(x,p) -> fun p) pairs)
+ in map (\x -> Change (ChangeA1 Type.Opaques Type.Toresp x 1) (ChangeA5B10 [num])) indices
