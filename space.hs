@@ -208,6 +208,13 @@ mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 
  regions = checkSort (map Region val)
  state = case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
  in mainG g fdx state
+mainH g fdx s (Change (ChangeA1 Type.Halfs Type.Toall 0 0) (ChangeA5B8 [])) = let
+ space = stateToSpace s
+ numbers = map3 (\(Region x) -> x) space
+ paireds = map2 (\x -> Paired (PairedA1 (length x) x)) numbers
+ nesteds = map (\[x,y] -> Nested (NestedA1 x y)) paireds
+ change = Change (ChangeA1 Type.Halfs Type.Toresp 0 (length nesteds)) (ChangeA5B8 nesteds)
+ in writeChange change fdx >> mainG g fdx s
 mainH g fdx s (Change (ChangeA1 Type.Points Type.Toall 0 0) (ChangeA5B6 [])) = let
  points = stateToPoints s
  doubles = map Matrix.toList points

@@ -2551,8 +2551,13 @@ Extend = {
 Listed = {
 	{"idx","Int",{},3},
 }
+Paired = {
+	{"siz","Int",{},{}},
+	{"idx","Int",{},"siz"},
+}
 Nested = {
-	{"lst","Listed",{},3},
+	{"one","Paired",{},{}},
+	{"oth","Paired",{},{}},
 }
 Number = {
 	{"num","Old",{},3},
