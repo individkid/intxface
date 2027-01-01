@@ -467,22 +467,27 @@ Verbose = { -- logging enable mask
 	"QueuVrb", -- queue transfers
 	"PullVrb", -- center pull
 }
-Emerg = { -- topology state
+Emerge = { -- topology state
 	"Planes", -- Augment -- [Table] -- per boundary
-	"Halfs", -- Nested -- Space -- per boundary
-	"Coins", -- Listed -- [[Boundary]] -- per vertex
 	"Points", -- Number -- [Point] -- per vertex
-	"Facets", -- Listed -- [[Vertex]] -- per facet vertex triplets
-	"Subsets", -- Int -- [Region] -- in context of space
+	"Forms", -- Modify -- [[Double]] -- per boundary
+	"Halfs", -- Nested -- [[[Region]]] -- per boundary
+	"Duals", -- Nested -- [[[Boundary]]] -- per region
+	"Coins", -- Listed -- [[Boundary]] -- per vertex
+	"Facets", -- Listed -- [[Vertex]] -- per facet
+	"Subsets", -- Int -- [Bool] -- per region
+	"Opaques", -- Int -- [Bool] -- per facet
 }
-Valid = { --
+Result = { -- function to apply
+	"Torand", -- randomize elements
 	"Towrite", -- overwrite given element
 	"Toread", -- request for response
 	"Toresp", -- response to request
-	"Toadd", -- additively change
-	"Tosub", -- subtractively change
-	"Toform", -- apply matrix to elements
-	"Torand", -- randomize elements
+	"Toadd", -- respond with changes
+	"Tosub", -- respond with changes
+	"Tofine", -- respond with changes
+	"Toform", -- respond with changes
+	"Toall", -- respond with all
 }
 Operate = { -- little language expressions
 	"AddOp",
@@ -2543,12 +2548,10 @@ Extend = {
 	{"log","Int",{},{}}, -- handle for logging
 }
 Listed = {
-	{"siz","Int",{},{}},
-	{"idx","Int",{},"siz"},
+	{"idx","Int",{},3},
 }
 Nested = {
-	{"siz","Int",{},{}},
-	{"lst","Listed",{},"siz"},
+	{"lst","Listed",{},3},
 }
 Number = {
 	{"num","Old",{},3},
@@ -2561,17 +2564,16 @@ Modify = {
 	{"num","Old",{},9},
 }
 Change = { -- topology changes
-	{"cfg","Emerg",{},{}},
-	{"vld","Valid",{},{}},
+	{"cfg","Emerge",{},{}},
+	{"vld","Result",{},{}},
 	{"idx","Int",{},{}},
 	{"siz","Int",{},{}},
-	{"vec","Augment",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Planes"]=true}},"siz"},
-	{"nst","Nested",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Halfs"]=true,}},"siz"},
-	{"num","Int",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Subsets"]=true}},"siz"},
-	{"lst","Listed",{["vld"]={["Toresp"]=true,["Towrite"]=true},["cfg"]={["Coins"]=true}},"siz"},
-	{"pnt","Number",{["vld"]={["Toresp"]=true},["cfg"]={["Points"]=true}},"siz"},
-	{"fct","Listed",{["vld"]={["Toresp"]=true},["cfg"]={["Facets"]=true}},"siz"},
-	{"mod","Modify",{["vld"]={["Toform"]=true},["cfg"]={["Planes"]=true}},"siz"},
+	{"vec","Augment",{["cfg"]={["Planes"]=true}},"siz"},
+	{"pnt","Number",{["cfg"]={["Points"]=true}},"siz"},
+	{"mod","Modify",{["cfg"]={["Forms"]=true}},"siz"},
+	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true}},"siz"},
+	{"lst","Listed",{["cfg"]={["Coins"]=true,["Facets"]=true}},"siz"},
+	{"num","Int",{["cfg"]={["Subsets"]=true,["Opaques"]=true}},"siz"},
 }
 Argument = { -- commandline argument
 	{"typ","Program",{},""}, -- tag

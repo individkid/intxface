@@ -249,16 +249,16 @@ cmpstr_hide :: IO ()
 cmpstr_hide = let
  idx = openPipe
  in do
- ref <- newIORef "Emerg(Planes)123"
- may <- hideEmerg ref
+ ref <- newIORef "Emerge(Planes)123"
+ may <- hideEmerge ref
  str <- readIORef ref
  ior <- newIORef ""
- showEmerg (fromJust may) ior
+ showEmerge (fromJust may) ior
  val <- readIORef ior
- assert (val == "Emerg(Planes)") (return ())
+ assert (val == "Emerge(Planes)") (return ())
  assert (str == "123") (return ())
 
-mainF :: Result -> IO ()
+mainF :: Test.QuickCheck.Result -> IO ()
 mainF a
  | isSuccess a = return ()
  | otherwise = exitFailure
@@ -277,4 +277,4 @@ main = do
  quickCheckResult prop_intersect >>= mainF
  quickCheckResult prop_numeric >>= mainF
  -- putstr_linear -- anySpace is nontrivial; it calls superSpace; allSpace is even worse; it calls equivSpace
- -- quickCheckResult prop_space >>= mainF
+ -- quickCheckTest.QuickCheck.Result prop_space >>= mainF
