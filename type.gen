@@ -484,11 +484,11 @@ Result = { -- function to apply
 	"Towrite", -- overwrite given element
 	"Toread", -- request for response
 	"Toresp", -- response to request
-	"Toadd", -- respond with changes
-	"Tosub", -- respond with changes
-	"Tofine", -- respond with changes
-	"Toform", -- respond with changes
-	"Toall", -- respond with all
+	"Toadd", -- respond with changes; ignores idx siz; applies to Facets; multiple Toresp applied to Opaques
+	"Tosub", -- respond with changes; ignores idx siz; applies to Facets; multiple Toresp applied to Opaques
+	"Tofine", -- respond with changes; ignores idx siz; applies to Points; multiple Toresp applied to Points Facets Opaques
+	"Toform", -- respond with changes; idx siz refer to Planes; applies to Forms
+	"Toall", -- respond with all; ignores idx siz; applies to Points Facets Members Opaques
 }
 Operate = { -- little language expressions
 	"AddOp",

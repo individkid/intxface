@@ -60,6 +60,9 @@ stateToFacetMap s = Map.fromList (zip (stateToFacets s) (iterate (1+) 0))
 stateToMemberSet :: State -> Set.Set Region
 stateToMemberSet s = Set.fromList (stateToSubset s)
 
+stateToOpaqueSet :: State -> Set.Set Facet
+stateToOpaqueSet s = Set.fromList (map (Facet . snd) (filter fst (zip (stateToOpaques s) (iterate (1+) 0))))
+
 stateToPlanezMap :: State -> Map.Map Int Table
 stateToPlanezMap s = Map.fromList (zip (iterate (1+) 0) (stateToPlanes s))
 
@@ -86,6 +89,9 @@ stateToFacet s k = (stateToFacetMap s) Map.! k
 
 stateToMember :: State -> Region -> Bool
 stateToMember s k = elem k (stateToMemberSet s)
+
+stateToOpaque :: State -> Facet -> Bool
+stateToOpaque s k = elem k (stateToOpaqueSet s)
 
 stateToPlanez :: State -> Int -> Table
 stateToPlanez s k = (stateToPlanezMap s) Map.! k
@@ -119,11 +125,11 @@ stateToFacetsI s (w,b) = let
  regions = stateToFacetsJ s w
  vertecs = map (stateToFacetsF s w b) regions
  in concatMap (\(v,a) -> stateToFacetsI s (v:w,b\\[a])) [(v,a) | v <- w, a <- b]
-stateToFacetsJ :: State -> [Vertec] -> [Region]
+stateToFacetsJ :: State -> [Vertec] -> [Region] -- regions attached to subfacets
 stateToFacetsJ s w = let
  regions :: [[Region]] = map (stateToFacetsK s) w
  in Naive.fold' (\x y -> x +\ y) (tail regions) (head regions)
-stateToFacetsK :: State -> Vertec -> [Region]
+stateToFacetsK :: State -> Vertec -> [Region] -- regions attached to subfacet
 stateToFacetsK s (Vertec v) = let
  bounds = stateToVertexz s v
  space = stateToSpace s
@@ -144,14 +150,19 @@ stateToFacetsG b v = (v +\ b) == b
 stateToFacetsH :: [[Boundary]] -> [Boundary] -> Bool
 stateToFacetsH w v = not (any (v ==) w)
 
+stateToAttached :: State -> Facet -> [Region]
+stateToAttached s w = stateToFacetsJ s (stateToFacetz s ((\(Facet x) -> x) w))
+
 stateToMembers :: State -> [Bool]
 stateToMembers s = map (\x -> stateToMember s x) (stateToRegions s)
 
 stateToOpaques :: State -> [Bool]
-stateToOpaques s = map (\x -> stateToOpaquesF (stateToSpace s) (map (\(Vertec y) -> stateToVertexz s y) x)) (stateToFacets s)
-stateToOpaquesF :: Space -> [[Boundary]] -> Bool
+stateToOpaques s = map (stateToOpaquesF s) (stateToFacets s)
+stateToOpaquesF :: State -> [Vertec] -> Bool
 -- whether regions attached to all the boundaries are neighbors wrt shared boundary
-stateToOpaquesF s w = undefined
+stateToOpaquesF s w = let
+ [left,right] = stateToFacetsJ s w
+ in (stateToMember s left) /= (stateToMember s right)
 
 main :: IO ()
 main = getArgs >>= mainF
@@ -219,10 +230,10 @@ mainH g fdx s (Change (ChangeA1 Type.Emerges Type.Torand idx siz) ChangeA5Bs) = 
 mainH g fdx s (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
  mid = map (\(Augment (AugmentA1 n p)) -> (Dimension n, Matrix.fromList (map GHC.float2Double p))) val
  in mainI g fdx s idx siz mid
-mainH g fdx (Numerical d r s) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) =
- mainG g fdx (Numerical d (map Region val) s)
-mainH g fdx (Symbolic d r s) (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) =
- mainG g fdx (Symbolic d (map Region val) s)
+mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) = let
+ regions = checkSort (map Region val)
+ state = case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
+ in mainG g fdx state
 mainH g fdx s (Change (ChangeA1 Type.Points Type.Toall 0 0) (ChangeA5B6 [])) = let
  points = stateToPoints s
  doubles = map Matrix.toList points
@@ -246,6 +257,10 @@ mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toall 0 0) (ChangeA5B10 [])) =
  numbers = map (\x -> if x then 1 else 0) opaques
  change = Change (ChangeA1 Type.Opaques Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
  in writeChange change fdx >> mainG g fdx s
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toadd 0 siz) (ChangeA5B9 listeds)) =
+ mainJ g fdx s listeds (Naive.++)
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Tosub 0 siz) (ChangeA5B9 listeds)) =
+ mainJ g fdx s listeds (Naive.\\)
 mainH _ _ _ _ = return ()
 
 mainI :: RandomGen g => g -> Int -> State -> Int -> Int -> [Table] -> IO ()
@@ -258,8 +273,16 @@ mainI g fdx s idx siz mid = let
  src = spaceToPlace (stateToSpace s)
  dst = spaceToPlace (spaceFromPlanes dim repl)
  poly = stateToSubset s
- regs = mainJ src dst poly
+ regs = takeRegions (map (\(b,c) -> (b, map (poly+\) c)) src) dst
  in mainG g fdx (Numerical (Dimension dim) regs repl)
 
-mainJ :: Place -> Place -> [Region] -> [Region]
-mainJ s t r = takeRegions (map (\(b,c) -> (b, map (r+\) c)) s) t
+mainJ :: RandomGen g => g -> Int -> State -> [Listed] -> ([Region] -> [Region] -> [Region]) -> IO ()
+mainJ g fdx s listeds f = let
+ numbers = map (\(Listed (ListedA1 x)) -> x) listeds
+ vertecs = map2 Vertec numbers
+ indices = map (stateToFacet s) vertecs
+ facets = map Facet indices
+ regions = f (stateToSubset s) (concatMap (stateToAttached s) facets)
+ state = case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
+ in mainG g fdx state -- TODO do writeChange for Type.Opaques that changes
+

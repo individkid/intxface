@@ -164,6 +164,10 @@ slashSlashF a _ = a
 (+\) :: Ord a => [a] -> [a] -> [a]
 a +\ b = a \\ (a \\ b)
 
+-- symmetric difference
+(\+) :: Ord a => [a] -> [a] -> [a]
+a \+ b = (a ++ b) \\ (a +\ b)
+
 -- all connected by given function to given start
 generate :: Ord a => (a -> [a]) -> [a] -> [a]
 generate f a = generateF f (head a) (tail a) []
