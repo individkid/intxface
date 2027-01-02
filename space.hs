@@ -185,8 +185,13 @@ mainF [a] = do
  mainG (mkStdGen 0) (fromJust idx) (Numerical (Dimension 3) [] [])
 mainF [a,b] = do
  idx <- identWrap Type.Spacez a
- num <- newIORef b >>= hideInt
- mainG (mkStdGen (fromJust num)) (fromJust idx) (Numerical (Dimension 3) [] [])
+ dim <- newIORef b >>= hideInt
+ mainG (mkStdGen 0) (fromJust idx) (Numerical (Dimension (fromJust dim)) [] [])
+mainF [a,b,c] = do
+ idx <- identWrap Type.Spacez a
+ dim <- newIORef b >>= hideInt
+ num <- newIORef c >>= hideInt
+ mainG (mkStdGen (fromJust num)) (fromJust idx) (Numerical (Dimension (fromJust dim)) [] [])
 
 mainG :: RandomGen g => g -> Int -> State -> IO ()
 mainG g fdx state = do
@@ -198,63 +203,96 @@ mainG g fdx state = do
  mainH g fdx state change
 
 mainH :: RandomGen g => g -> Int -> State -> Change -> IO ()
-mainH g fdx s (Change (ChangeA1 Type.Emerges Type.Torand idx siz) ChangeA5Bs) = let
+-- rand fill
+mainH g fdx s (Change (ChangeA1 Type.Planes Type.Torand idx siz) ChangeA5Bs) = let
  (mid,h) = randomPlanes g (stateToDimension s) siz
  in mainI h fdx s idx siz mid
+mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Tofill _ _) ChangeA5Bs) = let
+ space = stateToSpace s
+ bounds = boundariesOfSpace space
+ regions = regionsOfSpace space
+ inside = filter (\x -> oppositeOfRegionExists bounds x space) regions
+ state = case s of {(Numerical d _ s) -> Numerical d inside s; (Symbolic d _ s) -> Symbolic d inside s}
+ in mainG g fdx state
+-- write
 mainH g fdx s (Change (ChangeA1 Type.Planes Type.Towrite idx siz) (ChangeA5B5 val)) = let
  mid = map (\(Augment (AugmentA1 n p)) -> (Dimension n, Matrix.fromList (map GHC.float2Double p))) val
  in mainI g fdx s idx siz mid
-mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B10 val)) = let
- regions = checkSort (map Region val)
+mainH g fdx s (Change (ChangeA1 Type.Halfs Type.Towrite idx siz) (ChangeA5B8 val)) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Duals Type.Towrite idx siz) (ChangeA5B8 val)) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Towrite idx siz) (ChangeA5B11 val)) = let
+ regions = checkSort (onsert (stateToSubset s) idx (map Region val))
  state = case s of {(Numerical d _ s) -> Numerical d regions s; (Symbolic d _ s) -> Symbolic d regions s}
  in mainG g fdx state
-mainH g fdx s (Change (ChangeA1 Type.Halfs Type.Toall 0 0) (ChangeA5B8 [])) = let
- space = stateToSpace s
- numbers = map3 (\(Region x) -> x) space
- paireds = map2 (\x -> Paired (PairedA1 (length x) x)) numbers
- nesteds = map (\[x,y] -> Nested (NestedA1 x y)) paireds
- change = Change (ChangeA1 Type.Halfs Type.Toresp 0 (length nesteds)) (ChangeA5B8 nesteds)
- in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Points Type.Toall 0 0) (ChangeA5B6 [])) = let
+-- read
+mainH g fdx s (Change (ChangeA1 Type.Planes Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Points Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Forms Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Halfs Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Duals Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Coins Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Members Type.Toread idx siz) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toread idx siz) ChangeA5Bs) = undefined
+-- invalid
+mainH g fdx s (Change (ChangeA1 _ Type.Toresp _ _) _) = undefined
+-- add sub
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toadd 0 siz) (ChangeA5B10 listeds)) = let
+ space = mainJ s listeds (Naive.++)
+ changes = concatMap (mainK s space) [False,True]
+ in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Tosub 0 siz) (ChangeA5B10 listeds)) = let
+ space = mainJ s listeds (Naive.\\)
+ changes = concatMap (mainK s space) [False,True]
+ in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
+-- fine form
+mainH g fdx s (Change (ChangeA1 Type.Points Type.Tofine _ siz) (ChangeA5B6 val)) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Points Type.Toform idx siz) (ChangeA5B7 val)) = undefined
+-- all
+mainH g fdx s (Change (ChangeA1 Type.Planes Type.Toall _ _) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Points Type.Toall _ _) ChangeA5Bs) = let
  points = stateToPoints s
  doubles = map Matrix.toList points
  floats = map2 GHC.double2Float doubles
  numbers = map (\x -> Number (NumberA1 x)) floats
  change = Change (ChangeA1 Type.Points Type.Toresp 0 (length numbers)) (ChangeA5B6 numbers)
  in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toall 0 0) (ChangeA5B9 [])) = let
+mainH g fdx s (Change (ChangeA1 Type.Forms Type.Toall _ _) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Halfs Type.Toall _ _) ChangeA5Bs) = let
+ space = stateToSpace s
+ numbers = map3 (\(Region x) -> x) space
+ paireds = map2 (\x -> Paired (PairedA1 (length x) x)) numbers
+ nesteds = map (\[x,y] -> Nested (NestedA1 x y)) paireds
+ change = Change (ChangeA1 Type.Halfs Type.Toresp 0 (length nesteds)) (ChangeA5B8 nesteds)
+ in writeChange change fdx >> mainG g fdx s
+mainH g fdx s (Change (ChangeA1 Type.Duals Type.Toall _ _) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Coins Type.Toall _ _) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toall _ _) ChangeA5Bs) = let
  facets = stateToFacets s
  numbers = map2 (\(Vertec x) -> x) facets
  listeds = map (\x -> Listed (ListedA1 x)) numbers
- change = Change (ChangeA1 Type.Facets Type.Toresp 0 (length listeds)) (ChangeA5B9 listeds)
+ change = Change (ChangeA1 Type.Facets Type.Toresp 0 (length listeds)) (ChangeA5B10 listeds)
  in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Members Type.Toall 0 0) (ChangeA5B10 [])) = let
+mainH g fdx s (Change (ChangeA1 Type.Subsets Type.Toall _ _) ChangeA5Bs) = undefined
+mainH g fdx s (Change (ChangeA1 Type.Members Type.Toall _ _) ChangeA5Bs) = let
  members = stateToMembers s
  numbers = map (\x -> if x then 1 else 0) members
- change = Change (ChangeA1 Type.Members Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
+ change = Change (ChangeA1 Type.Members Type.Toresp 0 (length numbers)) (ChangeA5B12 numbers)
  in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toall 0 0) (ChangeA5B10 [])) = let
+mainH g fdx s (Change (ChangeA1 Type.Opaques Type.Toall _ _) ChangeA5Bs) = let
  opaques = stateToOpaques s
  numbers = map (\x -> if x then 1 else 0) opaques
- change = Change (ChangeA1 Type.Opaques Type.Toresp 0 (length numbers)) (ChangeA5B10 numbers)
+ change = Change (ChangeA1 Type.Opaques Type.Toresp 0 (length numbers)) (ChangeA5B12 numbers)
  in writeChange change fdx >> mainG g fdx s
-mainH g fdx s (Change (ChangeA1 Type.Facets Type.Toadd 0 siz) (ChangeA5B9 listeds)) = let
- space = mainJ s listeds (Naive.++)
- changes = concatMap (mainK s space) [False,True]
- in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
-mainH g fdx s (Change (ChangeA1 Type.Facets Type.Tosub 0 siz) (ChangeA5B9 listeds)) = let
- space = mainJ s listeds (Naive.\\)
- changes = concatMap (mainK s space) [False,True]
- in mapM_ (\x -> writeChange x fdx) changes >> mainG g fdx space
+-- invalid
 mainH _ _ _ _ = return ()
 
 mainI :: RandomGen g => g -> Int -> State -> Int -> Int -> [Table] -> IO ()
 mainI g fdx s idx siz mid = let
  dim = stateToDimension s
  planes = stateToPlanes s
- pre = take idx planes
- aft = drop (idx + (length mid)) planes
- repl = pre `append` mid `append` aft
+ repl = onsert planes idx mid
  src = spaceToPlace (stateToSpace s)
  dst = spaceToPlace (spaceFromPlanes dim repl)
  poly = stateToSubset s
@@ -278,4 +316,4 @@ mainK s t a = let
  right = stateToOpaques t
  pairs :: [(Int,(Bool,Bool))] = zip (iterate (1+) 0) (zip left right)
  indices = map fst (filter (\(x,p) -> fun p) pairs)
- in map (\x -> Change (ChangeA1 Type.Opaques Type.Toresp x 1) (ChangeA5B10 [num])) indices
+ in map (\x -> Change (ChangeA1 Type.Opaques Type.Toresp x 1) (ChangeA5B12 [num])) indices

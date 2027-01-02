@@ -480,15 +480,16 @@ Emerge = { -- topology state
 	"Opaques", -- Int -- [Bool] -- per facet
 }
 Result = { -- function to apply
-	"Torand", -- randomize planes; idx size indicate Plane range to overwrite
-	"Towrite", -- overwrite given element; idx siz indicate range to overwrite; applies to Planes Subsets
-	"Toread", -- request for response
-	"Toresp", -- response to request
-	"Toadd", -- respond with changes; ignores idx siz; applies to Facets; multiple Toresp applied to Opaques
-	"Tosub", -- respond with changes; ignores idx siz; applies to Facets; multiple Toresp applied to Opaques
-	"Tofine", -- respond with changes; ignores idx siz; applies to Points; multiple Toresp applied to Points Facets Opaques
-	"Toform", -- respond with changes; idx siz refer to Planes; applies to Forms
-	"Toall", -- respond with all; ignores idx siz; applies to Points Facets Members Opaques
+	"Torand", -- randomize planes; takes idx siz of nothing
+	"Tofill", -- set to internal regions; takes nothing
+	"Towrite", -- takes idx siz of Planes Subsets
+	"Toread", -- request for idx siz of anything
+	"Toresp", -- response with idx siz of anything
+	"Toadd", -- respond with changed of Opaques; takes idx siz of Facets
+	"Tosub", -- respond with changed of Opaques; takes idx siz of Facets
+	"Tofine", -- respond with changed of Points Facets Opaques; takes siz of Points
+	"Toform", -- respond with changed of Points Facets Opaques; takes idx siz of Forms
+	"Toall", -- respond with all of anything
 }
 Operate = { -- little language expressions
 	"AddOp",
@@ -2574,12 +2575,14 @@ Change = { -- topology changes
 	{"vld","Result",{},{}},
 	{"idx","Int",{},{}},
 	{"siz","Int",{},{}},
-	{"vec","Augment",{["cfg"]={["Planes"]=true}},"siz"},
-	{"pnt","Number",{["cfg"]={["Points"]=true}},"siz"},
-	{"mod","Modify",{["cfg"]={["Forms"]=true}},"siz"},
-	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true}},"siz"},
-	{"lst","Listed",{["cfg"]={["Coins"]=true,["Facets"]=true}},"siz"},
-	{"num","Int",{["cfg"]={["Subsets"]=true,["Members"]=true,["Opaques"]=true}},"siz"},
+	{"vec","Augment",{["cfg"]={["Planes"]=true},["vld"]={["Towrite"]=true,["Toresp"]=true}},"siz"},
+	{"pnt","Number",{["cfg"]={["Points"]=true},["vld"]={["Toresp"]=true,["Tofine"]=true}},"siz"},
+	{"mod","Modify",{["cfg"]={["Forms"]=true},["vld"]={["Toresp"]=true,["Toform"]=true}},"siz"},
+	{"nst","Nested",{["cfg"]={["Halfs"]=true,["Duals"]=true},["vld"]={["Towrite"]=true,["Toresp"]=true}},"siz"},
+	{"tup","Listed",{["cfg"]={["Coins"]=true},["vld"]={["Toresp"]=true}},"siz"},
+	{"lst","Listed",{["cfg"]={["Facets"]=true},["vld"]={["Toresp"]=true,["Toadd"]=true,["Tosub"]=true}},"siz"},
+	{"num","Int",{["cfg"]={["Subsets"]=true},["vld"]={["Towrite"]=true,["Toresp"]=true}},"siz"},
+	{"val","Int",{["cfg"]={["Members"]=true,["Opaques"]=true},["vld"]={["Toresp"]=true}},"siz"},
 }
 Argument = { -- commandline argument
 	{"typ","Program",{},""}, -- tag

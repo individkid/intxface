@@ -220,6 +220,18 @@ checkSortF (a:b:c)
  | otherwise = checkSortF (b:c)
 checkSortF _ = True
 
+onsert :: [a] -> Int -> [a] -> [a]
+onsert lst idx mid = let
+ pre = take idx lst
+ aft = drop (idx + (length mid)) lst
+ in pre `append` mid `append` aft
+
+insert :: [a] -> Int -> [a] -> [a]
+insert lst idx mid = let
+ pre = take idx lst
+ aft = drop idx lst
+ in pre `append` mid `append` aft
+
 -- modify function taking single to function taking list
 fold' :: (a -> b -> b) -> [a] -> b -> b
 fold' f a b = foldl' (\x y -> f y x) b a
